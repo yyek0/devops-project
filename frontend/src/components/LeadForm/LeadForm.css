@@ -1,0 +1,174 @@
+/* Основная секция с фоновой картинкой и параллаксом */
+.lead-section {
+  position: relative;
+  padding: 140px 20px;
+  background-image: linear-gradient(rgba(15, 15, 15, 0.85), rgba(15, 15, 15, 0.75)), url('https://images.unsplash.com/photo-1613545325278-f24b0cae1224?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+  color: #ffffff;
+}
+
+.lead-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 80px;
+  align-items: center;
+}
+
+.lead-content h2 {
+  font-size: 3.5rem;
+  font-weight: 300;
+  margin-bottom: 25px;
+  color: #ffffff;
+  line-height: 1.1;
+  text-transform: uppercase;
+  letter-spacing: -1px;
+}
+
+.lead-content p {
+  font-size: 1.2rem;
+  color: rgba(255, 255, 255, 0.7);
+  line-height: 1.6;
+  max-width: 500px;
+}
+
+.lead-form-wrapper {
+  background: rgba(255, 255, 255, 0.03);
+  padding: 70px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4);
+}
+
+.premium-form .input-group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 25px;
+}
+
+.premium-form input {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  padding: 15px 0;
+  font-size: 1.05rem;
+  outline: none;
+  transition: border-color 0.3s ease;
+  font-family: inherit;
+}
+
+.premium-form input::placeholder {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.premium-form input:focus {
+  border-bottom-color: var(--accent-color);
+}
+
+.btn-submit {
+  background-color: var(--accent-color);
+  color: #ffffff;
+  width: 100%;
+  padding: 18px;
+  border: none;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  cursor: pointer;
+  margin-top: 10px;
+  transition: background-color 0.3s ease;
+}
+
+.btn-submit:hover:not(:disabled) {
+  background-color: #b58d62;
+}
+
+.btn-submit:disabled {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.3);
+  cursor: not-allowed;
+}
+
+.success-message {
+  text-align: center;
+  padding: 40px 0;
+}
+
+.success-message h3 {
+  font-size: 1.8rem;
+  color: var(--accent-color);
+  margin-bottom: 10px;
+}
+
+.field-error-text {
+  color: #ff5252;
+  font-size: 0.8rem;
+  margin-top: 8px;
+  letter-spacing: 0.5px;
+  animation: fadeInError 0.3s ease-out;
+}
+
+/* Красим нижнюю полоску в красный при ошибке */
+.input-group.has-error input,
+.input-group.has-error .phone-wrapper {
+  border-bottom-color: #ff5252;
+}
+
+@keyframes fadeInError {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 992px) {
+  .lead-container {
+    grid-template-columns: 1fr;
+    gap: 50px;
+    text-align: center;
+  }
+
+  .lead-content p {
+    margin: 0 auto;
+  }
+
+  .lead-form-wrapper {
+    padding: 40px 30px;
+  }
+}
+
+/* --- Стили для неудаляемого префикса +7 --- */
+.phone-wrapper {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+  transition: border-bottom-color 0.3s ease;
+  padding: 15px 0;
+}
+
+.phone-wrapper:focus-within {
+  border-bottom-color: var(--accent-color);
+}
+
+.phone-prefix {
+  color: #ffffff;
+  font-size: 1.05rem;
+  margin-right: 6px;
+  user-select: none;
+}
+
+/* Сбрасываем стили инпута внутри обертки, чтобы не было двойной линии */
+.phone-wrapper input {
+  padding: 0;
+  border-bottom: none;
+  flex-grow: 1;
+}
+
+.phone-wrapper input:focus {
+  border-bottom-color: transparent;
+}
