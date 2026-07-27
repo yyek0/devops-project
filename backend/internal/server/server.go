@@ -91,11 +91,11 @@ func (s *Server) StartServer() error {
 	router.Use(s.CORSMiddleware)
 	router.Use(s.LoggingMiddleware)
 
-	router.Path("/api/health").Methods("GET").HandlerFunc(s.httpHandlers.HandleCheckHealth)
-	router.Path("/api/leads").Methods("POST").HandlerFunc(s.httpHandlers.HandleCreateLead)
-	router.Path("/api/leads").Methods("GET").Queries("id", "{id}").HandlerFunc(s.httpHandlers.HandleGetLead)
-	router.Path("/api/leads").Methods("GET").HandlerFunc(s.httpHandlers.HandleGetAllLeads)
-	router.Path("/api/leads").Methods("DELETE").Queries("id", "{id}").HandlerFunc(s.httpHandlers.HandleDeleteLead)
+	router.Path("/api/health").Methods("GET", "OPTIONS").HandlerFunc(s.httpHandlers.HandleCheckHealth)
+	router.Path("/api/leads").Methods("POST", "OPTIONS").HandlerFunc(s.httpHandlers.HandleCreateLead)
+	router.Path("/api/leads").Methods("GET", "OPTIONS").Queries("id", "{id}").HandlerFunc(s.httpHandlers.HandleGetLead)
+	router.Path("/api/leads").Methods("GET", "OPTIONS").HandlerFunc(s.httpHandlers.HandleGetAllLeads)
+	router.Path("/api/leads").Methods("DELETE", "OPTIONS").Queries("id", "{id}").HandlerFunc(s.httpHandlers.HandleDeleteLead)
 
 	srv := &http.Server{
 		Addr:    os.Getenv("PORT"),

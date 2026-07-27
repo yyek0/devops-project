@@ -1,0 +1,155 @@
+/* --- ОСНОВНЫЕ СТИЛИ (ПК) --- */
+.hero {
+  min-height: 85vh; /* Делаем на всю высоту экрана */
+  display: flex;
+  align-items: center;
+  /* Железобетонное затемнение через градиент поверх картинки */
+  background: linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.7)), 
+              url('https://images.unsplash.com/photo-1600585154340-be6161a56a0c?ixlib=rb-4.0.3&auto=format&fit=crop&w=2000&q=80');
+  background-size: cover;
+  background-position: center;
+  color: #FFFFFF;
+  padding-top: 100px; /* Компенсируем высоту шапки на ПК прямо здесь */
+  padding-bottom: 60px;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 1200px; /* Ширина контента, как у шапки */
+  margin: 0 auto;    /* Ставим блок по центру экрана */
+  padding: 0 20px;
+  width: 100%;
+  text-align: left;  /* Жестко прижимаем текст влево */
+  animation: fadeIn 0.8s ease-out;
+}
+
+.hero h1 {
+  font-size: 3.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  max-width: 800px;
+  margin-bottom: 20px;
+  text-transform: uppercase;
+}
+
+.hero p {
+  font-size: 1.2rem;
+  max-width: 600px;
+  margin-bottom: 40px;
+  line-height: 1.5;
+  color: #E2E8F0;
+}
+
+/* КОНТЕЙНЕР ДЛЯ КНОПОК */
+.hero-actions {
+  display: flex;
+  justify-content: flex-start; /* Кнопки прижимаем влево */
+  gap: 20px;
+  margin-bottom: 80px;
+}
+
+.btn-primary, .btn-secondary {
+  padding: 15px 30px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: all 0.3s ease; /* Добавил время анимации напрямую */
+}
+
+.btn-primary {
+  background-color: #FFFFFF;
+  color: #1A1A1A;
+  border: 1px solid #FFFFFF;
+}
+
+.btn-primary:hover {
+  background-color: transparent;
+  color: #FFFFFF;
+}
+
+.btn-secondary {
+  background-color: transparent;
+  color: #FFFFFF;
+  border: 1px solid #FFFFFF;
+}
+
+.btn-secondary:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+/* НИЖНИЙ БЛОК (01, 02, 03) */
+.hero-features {
+  display: flex;
+  gap: 60px;
+}
+
+.feature-item {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 1px;
+  color: #E2E8F0;
+}
+
+.feature-line {
+  width: 40px;
+  height: 2px;
+  background-color: #FFFFFF;
+  margin-bottom: 15px;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+
+/* --- АДАПТИВ ДЛЯ ТЕЛЕФОНОВ И ПЛАНШЕТОВ --- */
+@media (max-width: 768px) {
+  .hero {
+    /* Отодвигаем от шапки */
+    padding-top: 80px; 
+    padding-bottom: 10px;
+    height: auto;
+  }
+
+  .hero h1 {
+    font-size: 2.2rem; /* Уменьшаем заголовок, чтобы влезал */
+    line-height: 1.2;
+    margin-bottom: 15px;
+  }
+  
+  .hero p {
+    font-size: 1rem;
+    margin-bottom: 30px;
+  }
+
+  /* 1. ЧИНИМ КНОПКИ: Ставим их друг под другом */
+  .hero-actions {
+    flex-direction: column; 
+    gap: 15px;
+    margin-bottom: 50px;
+    width: 100%; /* Убеждаемся, что контейнер занял всю ширину */
+  }
+
+  /* Растягиваем кнопки на всю ширину экрана */
+  .btn-primary, .btn-secondary {
+    width: 100%;             /* Кнопка на всю ширину родителя */
+    display: flex;           /* Включаем flex, чтобы центрировать текст */
+    justify-content: center; /* Центрируем текст по горизонтали */
+    align-items: center;     /* Центрируем текст по вертикали */
+    padding: 18px 20px;
+    box-sizing: border-box;  /* ВАЖНО: включает отступы в общую ширину 100% */
+    text-align: center;
+    white-space: nowrap;     /* Запрещаем перенос */
+  }
+
+  /* 2. ЧИНИМ ФИЧИ (01, 02, 03): Выстраиваем в колонку */
+  .hero-features {
+    flex-direction: column; 
+    gap: 30px; /* Аккуратный отступ между пунктами */
+  }
+}

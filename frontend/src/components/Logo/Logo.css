@@ -1,0 +1,38 @@
+.main-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px; /* Расстояние между знаком и текстом */
+  color: #ffffff; /* Исходный белый цвет */
+  text-decoration: none;
+  transition: color 0.3s ease;
+}
+
+/* Эффект при наведении на логотип */
+.main-logo:hover {
+  color: var(--accent-color, #cba57a); 
+}
+
+/* Размеры графического знака (домика/буквы Д) */
+.logo-icon {
+  height: 38px;
+  width: auto;
+}
+
+/* Размеры текста ДОМОБЕТОН */
+.logo-text {
+  height: 20px; /* Текст всегда должен быть немного ниже иконки, чтобы смотрелось гармонично */
+  width: auto;
+  margin-top: 2px; /* Легкая оптическая компенсация, если визуально кажется, что текст прыгает вверх */
+}
+
+/* Адаптив для телефонов */
+@media (max-width: 768px) {
+  .logo-icon {
+    height: 32px;
+  }
+  .logo-text {
+    height: 16px;
+    /* На очень узких экранах можно вообще скрыть текст и оставить только иконку! */
+    /* display: none; */ 
+  }
+}

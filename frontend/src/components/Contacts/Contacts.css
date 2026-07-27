@@ -1,0 +1,259 @@
+.contacts-section {
+  padding: 100px 20px;
+  background-color: #ffffff; /* Чистый белый фон */
+  color: #1a1a1a; /* Глубокий темный цвет для текста, он приятнее чисто черного */
+}
+
+.contacts-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 60px;
+  align-items: center;
+}
+
+/* --- Левая часть: Текст и контакты --- */
+
+.contacts-info h2 {
+  font-size: 3rem;
+  font-weight: 300;
+  margin-bottom: 20px;
+  line-height: 1.1;
+  text-transform: uppercase;
+  letter-spacing: -1px;
+}
+
+.contacts-subtitle {
+  font-size: 1.1rem;
+  color: #666666; /* Мягкий серый для подзаголовка */
+  margin-bottom: 40px;
+  line-height: 1.6;
+  max-width: 400px;
+}
+
+.contacts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  margin-bottom: 50px;
+}
+
+.contact-item {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.3s ease;
+}
+
+.contact-item:hover {
+  transform: translateX(10px);
+}
+
+.contact-item .icon-wrapper {
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0; /* Строго запрещаем сжимать элемент! */
+  border-radius: 50%;
+  background: #f5f5f7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-color);
+  border: 1px solid #e5e5e5;
+  transition: all 0.3s ease;
+}
+
+.contact-item:hover .icon-wrapper {
+  background: #ffffff;
+  border-color: var(--accent-color);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); /* Легкая тень при наведении */
+}
+
+.contact-item svg {
+  width: 24px;
+  height: 24px;
+}
+
+.contact-text {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.contact-text span {
+  font-size: 0.85rem;
+  color: #888888;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.contact-text strong {
+  font-size: 1.3rem;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+/* --- Соцсети --- */
+
+.social-section {
+  padding-top: 30px;
+  border-top: 1px solid #e5e5e5; /* Светлая разделительная линия */
+}
+
+.social-section span {
+  display: block;
+  font-size: 0.9rem;
+  color: #888888;
+  margin-bottom: 20px;
+}
+
+.social-links {
+  display: flex; /* Вернули flex */
+  
+  /* ЗАПРЕЩАЕМ иконкам переноситься на новые строки */
+  flex-wrap: nowrap;
+  /* Разрешаем иконкам переноситься на новые строки */
+  
+  /* Выравниваем их красиво по центру */
+  justify-content: center; 
+  align-items: center;
+  /* Расстояние между иконками (со всех сторон) */
+  gap: 15px; 
+  margin-top: 15px;
+}
+
+.social-btn {
+  width: 56px; /* Увеличили размер (было 45px) */
+  height: 56px;
+  border-radius: 16px; /* Более мягкие, современные углы */
+  background: #ffffff; /* Чисто белый фон */
+  border: 3px solid #e5dccb; /* Та самая тонкая бежевая обводка */
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03); /* Очень мягкая базовая тень, чтобы кнопки не висели в воздухе */
+  
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #4a4a4a; /* Иконки темно-серые */
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.social-btn svg {
+  width: 26px; /* Иконки тоже стали крупнее */
+  height: 26px;
+  transition: transform 0.3s ease;
+}
+
+.social-btn:hover {
+  background: var(--accent-color); /* При наведении заливаем твоим главным цветом */
+  border-color: var(--accent-color); /* Обводка сливается с фоном */
+  color: #ffffff; /* Иконка становится белой */
+  transform: translateY(-5px); /* Кнопка приподнимается */
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.12); /* Тень становится глубже */
+}
+
+.social-btn:hover svg {
+  transform: scale(1.15); /* Эффектный "вздох" иконки при наведении */
+}
+
+/* --- Правая часть: Карта --- */
+
+.contacts-map {
+  width: 100%;
+  height: 100%;
+  min-height: 500px;
+}
+
+.map-wrapper {
+  width: 100%;
+  height: 100%;
+  border-radius: 20px;
+  overflow: hidden;
+  /* Делаем тень чуть плотнее, чтобы визуально "оторвать" карту от белого фона */
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.12); 
+  border: 1px solid #e5dccb; /* Добавляем ту самую бежевую обводку в тон соцсетям */
+  
+  /* Убираем все фильтры — теперь карта сразу цветная и яркая! */
+  filter: none; 
+  transition: all 0.4s ease;
+}
+
+.map-wrapper:hover {
+  /* При наведении карта слегка приподнимается и тень становится глубже */
+  transform: translateY(-5px);
+  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.18);
+}
+
+/* --- Адаптив --- */
+
+@media (max-width: 992px) {
+  .contacts-container {
+    grid-template-columns: 1fr;
+    gap: 40px;
+  }
+
+  .contacts-map {
+    min-height: 400px;
+  }
+  
+  .contacts-info h2 {
+    font-size: 2.5rem;
+  }
+
+  .social-btn {
+    width: 40px; /* Было, например, 48px */
+    height: 40px;
+  }
+  
+  /* Уменьшаем расстояние между иконками на маленьких экранах */
+  .social-links {
+    gap: 10px;
+    flex-wrap: wrap; 
+  }
+}
+
+/* --- Спец. стили для блока режима работы --- */
+
+/* Прижимаем иконку и текст к верхнему краю, а не по центру */
+.contact-item.align-top {
+  align-items: flex-start;
+}
+
+/* Слегка опускаем иконку, чтобы она идеально встала на один уровень с первым словом */
+.contact-item.align-top .icon-wrapper {
+  margin-top: 2px;
+}
+
+.contact-text.work-hours {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Делаем заголовок таким же, как у остальных пунктов (серым) */
+.contact-text.work-hours .work-title {
+  margin-bottom: 8px;
+}
+
+.contact-text.work-hours .work-days {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  color: var(--accent-color); /* Выделим дни недели акцентным цветом для красоты */
+  letter-spacing: 0.5px;
+  margin-bottom: 2px;
+}
+
+.contact-text.work-hours .work-time {
+  font-size: 1.3rem;
+  letter-spacing: 1px;
+  line-height: 1;
+  margin-bottom: 6px;
+}
+
+.contact-text.work-hours .work-weekend {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  opacity: 0.6; /* Делаем выходные приглушенными */
+  letter-spacing: 0.5px;
+}
