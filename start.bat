@@ -42,7 +42,7 @@ echo ===================================================
 
 :: 3. START BACKEND
 echo [*] Starting Backend (Go)...
-start "Domobeton Backend" cmd /k "cd backend && echo Starting Go server... && go run main.go"
+start "Domobeton Backend" cmd /k "cd backend && echo Starting Go server... && make dev"
 
 :: 4. START FRONTEND
 echo [*] Installing packages and starting Frontend (React/Vite)...
