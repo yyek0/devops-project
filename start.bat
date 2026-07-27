@@ -1,61 +1,60 @@
 @echo off
-chcp 65001 >nul
 color 0A
 echo ===================================================
-echo      АВТОМАТИЧЕСКИЙ ЗАПУСК ПРОЕКТА "ДОМОБЕТОН"
+echo      AUTO-START SCRIPT FOR "DOMOBETON"
 echo ===================================================
 echo.
 
-:: 1. ПРОВЕРКА NODE.JS
-echo [*] Проверка наличия Node.js...
+:: 1. CHECK NODE.JS
+echo [*] Checking Node.js...
 node -v >nul 2>&1
 if %errorlevel% neq 0 (
-    echo [ВНИМАНИЕ] Node.js не найден на этом компьютере!
-    echo Начинаю автоматическую установку...
+    echo [WARNING] Node.js is not installed!
+    echo Starting automatic installation...
     winget install OpenJS.NodeJS -e --source winget
     echo.
-    echo [!] Установка завершена. Пожалуйста, ЗАКРОЙТЕ это окно и запустите start.bat заново.
+    echo [!] Installation complete. Please CLOSE this window and run start.bat again.
     pause
     exit
 ) else (
-    echo [+] Node.js установлен.
+    echo [+] Node.js is installed.
 )
 
-:: 2. ПРОВЕРКА GO (GOLANG)
-echo [*] Проверка наличия языка Go...
+:: 2. CHECK GO (GOLANG)
+echo [*] Checking Go...
 go version >nul 2>&1
 if %errorlevel% neq 0 (
-    echo [ВНИМАНИЕ] Go не найден на этом компьютере!
-    echo Начинаю автоматическую установку...
+    echo [WARNING] Go is not installed!
+    echo Starting automatic installation...
     winget install GoLang.Go -e --source winget
     echo.
-    echo [!] Установка завершена. Пожалуйста, ЗАКРОЙТЕ это окно и запустите start.bat заново.
+    echo [!] Installation complete. Please CLOSE this window and run start.bat again.
     pause
     exit
 ) else (
-    echo [+] Go установлен.
+    echo [+] Go is installed.
 )
 
 echo.
 echo ===================================================
-echo ЗАПУСК СЕРВЕРОВ...
+echo STARTING SERVERS...
 echo ===================================================
 
-:: 3. ЗАПУСК БЭКЕНДА
-echo [*] Запускаю Backend (Go)...
-start "Domobeton Backend" cmd /k "cd backend && echo Запуск Go-сервера... && go run main.go"
+:: 3. START BACKEND
+echo [*] Starting Backend (Go)...
+start "Domobeton Backend" cmd /k "cd backend && echo Starting Go server... && go run main.go"
 
-:: 4. ЗАПУСК ФРОНТЕНДА
-echo [*] Устанавливаю пакеты и запускаю Frontend (React/Vite)...
-start "Domobeton Frontend" cmd /k "cd frontend && echo Установка зависимостей (это займет пару минут)... && npm install && echo Запуск локального сервера... && npm run dev"
+:: 4. START FRONTEND
+echo [*] Installing packages and starting Frontend (React/Vite)...
+start "Domobeton Frontend" cmd /k "cd frontend && echo Installing dependencies... && npm install && echo Starting local server... && npm run dev"
 
 echo.
 echo ===================================================
-echo ВСЕ УСПЕШНО ЗАПУЩЕНО!
+echo EVERYTHING STARTED SUCCESSFULLY!
 echo.
-echo Сайт доступен по ссылке: http://localhost:5173
-echo API Бэкенда работает на: http://localhost:8080
+echo Frontend website: http://localhost:5173
+echo Backend API: http://localhost:8080
 echo.
-echo Чтобы остановить серверы, просто закройте черные окна.
+echo Close the black terminal windows to stop the servers.
 echo ===================================================
 pause
