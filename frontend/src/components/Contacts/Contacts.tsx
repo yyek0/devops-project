@@ -26,13 +26,13 @@ const Contacts = () => {
             </a>
 
             {/* Почта */}
-            <a href="mailto:hello@stroydom.ru" className="contact-item">
+            <a href="mailto:hello@domobeton.ru" className="contact-item">
               <div className="icon-wrapper">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
               </div>
               <div className="contact-text">
                 <span>Почта</span>
-                <strong>hello@stroydom.ru</strong>
+                <strong>hello@domobeton.ru</strong>
               </div>
             </a>
 

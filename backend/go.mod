@@ -1,4 +1,4 @@
-module github.com/yyek0/stroydom-website
+module github.com/yyek0/domobeton-website
 
 go 1.25.0
 

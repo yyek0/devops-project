@@ -30,9 +30,9 @@ const Footer = () => {
   return (
     <footer className="footer" id="contact">
       <div className="footer-container">
-      <a href="#" onClick={scrollToTop} className="logo-wrapper" aria-label="Домобетон Главная">
+      <div onClick={scrollToTop} className="logo-wrapper" aria-label="Домобетон Главная">
           <Logo />
-        </a>
+        </div>
         <div className="footer-copyright">
           &copy; 2026 ДОМОБЕТОН. Все права защищены.
         </div>

@@ -2,7 +2,7 @@ services:
   # --- СЕРВИС БАЗЫ ДАННЫХ ---
   db:
     image: postgres:15-alpine
-    container_name: stroydom_db
+    container_name: domobeton_db
     security_opt:
       - apparmor:unconfined    
     ports:
@@ -27,12 +27,12 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: stroydom_backend
+    container_name: domobeton_backend
     security_opt:
       - apparmor:unconfined
     ports:
       - "8080:8080"
-    # Переменные окружения, которые прочитает наш Go-код через os.Getenv
+    # Переменные окружения, которые прочитает наш Go-код через os.G
     environment:
       - PORT=:8080
       # КРИТИЧЕСКИ ВАЖНО: вместо localhost мы пишем "db" (имя сервиса базы данных выше)
@@ -47,5 +47,5 @@ volumes:
   postgres_data:
 
 networks:
-  stroydom_net:
+  domobeton_net:
     driver: bridge

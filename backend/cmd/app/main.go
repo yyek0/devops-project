@@ -13,10 +13,10 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 
-	"github.com/yyek0/stroydom-website/internal/database"
-	"github.com/yyek0/stroydom-website/internal/handler"
-	"github.com/yyek0/stroydom-website/internal/logger"
-	"github.com/yyek0/stroydom-website/internal/server"
+	"github.com/yyek0/domobeton-website/internal/database"
+	"github.com/yyek0/domobeton-website/internal/handler"
+	"github.com/yyek0/domobeton-website/internal/logger"
+	"github.com/yyek0/domobeton-website/internal/server"
 )
 
 func main() {

@@ -3,7 +3,6 @@
 # Включаем сам Докер в системе и поднимаем контейнеры
 up:
 	@echo "Запускаем службу Docker и поднимаем проект..."
-	systemctl start docker
 	docker compose up -d
 	@echo "Бэкенд лендинга готов к работе!"
 
@@ -15,7 +14,7 @@ down:
 
 # Следить за логами бэкенда в реальном времени (выход на Ctrl+C)
 logs:
-	docker logs -f stroydom_backend
+	docker logs -f domobeton_backend
 
 # Быстро перезагрузить проект, если внес изменения
 restart: down up

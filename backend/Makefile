@@ -1,7 +1,7 @@
 .PHONY: run build clean
 
 # Имя нашего будущего бинарника
-APP_NAME=stroydom
+APP_NAME=domobeton
 
 run:
 	@go run ./cmd/app/main.go

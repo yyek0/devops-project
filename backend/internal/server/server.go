@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
-	"github.com/yyek0/stroydom-website/internal/handler"
+	"github.com/yyek0/domobeton-website/internal/handler"
 	"go.uber.org/zap"
 )
 

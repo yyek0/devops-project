@@ -11,7 +11,7 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/yyek0/stroydom-website/internal/models"
+	"github.com/yyek0/domobeton-website/internal/models"
 )
 
 type LeadStorage interface {
