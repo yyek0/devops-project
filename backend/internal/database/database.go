@@ -2,7 +2,6 @@ package database
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
@@ -49,10 +48,6 @@ func runMigrations(connString string) error {
 }
 
 func NewDatabase(ctx context.Context, connString string) (*PostgresDB, error) {
-	if err := runMigrations(connString); err != nil {
-		return nil, fmt.Errorf("ошибка при накатывании миграций: %w", err)
-	}
-
 	pool, err := pgxpool.New(ctx, connString)
 	if err != nil {
 		return nil, err

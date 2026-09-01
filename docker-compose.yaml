@@ -32,12 +32,8 @@ services:
       - apparmor:unconfined
     ports:
       - "8080:8080"
-    # Переменные окружения, которые прочитает наш Go-код через os.G
-    environment:
-      - PORT=:8080
-      # КРИТИЧЕСКИ ВАЖНО: вместо localhost мы пишем "db" (имя сервиса базы данных выше)
-      - DATABASE_URL=postgres://postgres:1@db:5432/postgres?sslmode=disable
-    # Говорим Докеру не запускать сервер, пока база данных успешно не пройдет проверку (healthcheck)
+    env_file:                  # <-- Заставляем Докер читать скрытый файл
+      - ./backend/.env         
     depends_on:
       db:
         condition: service_healthy

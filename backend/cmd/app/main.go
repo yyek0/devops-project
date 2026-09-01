@@ -27,10 +27,10 @@ func main() {
 	appLogger := logger.InitLogger()
 	defer appLogger.Sync()
 
-	// ЧИТАЕМ ПРАВИЛЬНУЮ ПЕРЕМЕННУЮ (которая есть в docker-compose)
-	connString := os.Getenv("DATABASE_URL")
+	// ЧИТАЕМ ПРАВИЛЬНУЮ ПЕРЕМЕННУЮ (которая есть в твоём .env)
+	connString := os.Getenv("DB_CONN") // <-- Было DATABASE_URL, стало DB_CONN
 	if connString == "" {
-		appLogger.Fatal("DATABASE_URL пустой!")
+		appLogger.Fatal("DB_CONN пустой!") // <-- Тоже поправь для логов
 	}
 
 	db, err := database.NewDatabase(context.Background(), connString)
