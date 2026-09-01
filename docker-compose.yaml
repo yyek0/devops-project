@@ -28,6 +28,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: domobeton_backend
+    restart: unless-stopped
     security_opt:
       - apparmor:unconfined
     ports:
@@ -37,6 +38,17 @@ services:
     depends_on:
       db:
         condition: service_healthy
+        
+  frontend:
+      build:
+        context: ./frontend
+        dockerfile: Dockerfile
+      container_name: domobeton_frontend
+      restart: unless-stopped
+      ports:
+        - "80:80" 
+      depends_on:
+        - app
 
 # Объявляем именованный том для сохранения данных базы
 volumes:
