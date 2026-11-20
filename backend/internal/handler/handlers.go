@@ -1,11 +1,14 @@
 package handler
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/yyek0/domobeton-website/internal/database"
@@ -14,8 +17,10 @@ import (
 )
 
 type Handlers struct {
-	Database database.LeadStorage
-	Logger   *zap.Logger
+	Database    database.LeadStorage
+	Logger      *zap.Logger
+	RelayURL    string
+	RelaySecret string
 }
 
 type ErrorResponse struct {
@@ -45,10 +50,12 @@ func (h *Handlers) respondWithError(w http.ResponseWriter, userMsg string, statu
 	json.NewEncoder(w).Encode(response)
 }
 
-func NewHandler(db database.LeadStorage, lg *zap.Logger) *Handlers {
+func NewHandler(db database.LeadStorage, lg *zap.Logger, relayURL string, relaySecret string) *Handlers {
 	return &Handlers{
-		Database: db,
-		Logger:   lg,
+		Database:    db,
+		Logger:      lg,
+		RelayURL:    relayURL,
+		RelaySecret: relaySecret,
 	}
 }
 
@@ -87,6 +94,39 @@ func (h *Handlers) HandleCreateLead(w http.ResponseWriter, r *http.Request) {
 	)
 
 	lead.ID = id
+
+	if h.RelayURL != "" {
+		go func() {
+			phone := lead.Phone
+			digits := strings.TrimPrefix(phone, "+")
+			if len(digits) == 11 && (digits[0] == '7' || strings.HasPrefix(phone, "8")) {
+				phone = fmt.Sprintf("+7 %s %s %s %s", digits[1:4], digits[4:7], digits[7:9], digits[9:11])
+			}
+
+			createdAt := lead.CreatedAt.In(time.FixedZone("UTC+5", 5*60*60)).Format("15:04 02.01")
+			msg := fmt.Sprintf(
+				"<b>Заявка %d</b>\n\n<code>%s</code>\n<blockquote>%s\n%s</blockquote>",
+				lead.ID, html.EscapeString(phone), html.EscapeString(lead.Name), createdAt,
+			)
+			body, _ := json.Marshal(map[string]string{"message": msg})
+			req, err := http.NewRequest("POST", h.RelayURL+"/notify", bytes.NewReader(body))
+			if err != nil {
+				h.Logger.Warn("relay: не удалось создать запрос", zap.Error(err))
+				return
+			}
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("X-Relay-Secret", h.RelaySecret)
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				h.Logger.Warn("relay: не удалось отправить запрос", zap.Error(err))
+				return
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				h.Logger.Warn("relay: неожиданный статус", zap.Int("status", resp.StatusCode))
+			}
+		}()
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
