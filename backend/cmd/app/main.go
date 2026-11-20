@@ -55,7 +55,7 @@ func main() {
 	appLogger.Info("Таблицы успешно созданы (или уже существуют)!")
 	// --- МАГИЯ МИГРАЦИЙ ЗАКОНЧИЛАСЬ ---
 
-	myHandlers := handler.NewHandler(db, appLogger)
+	myHandlers := handler.NewHandler(db, appLogger, os.Getenv("RELAY_URL"), os.Getenv("RELAY_SECRET"))
 	myServer := server.NewServer(myHandlers)
 
 	appLogger.Info("Сервер успешно запущен")
