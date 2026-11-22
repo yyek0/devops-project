@@ -80,6 +80,12 @@ func (h *Handlers) HandleCreateLead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	lead.Project = strings.TrimSpace(lead.Project)
+	const maxProjectLength = 100
+	projectRunes := []rune(lead.Project)
+	if len(projectRunes) > maxProjectLength {
+		lead.Project = strings.TrimSpace(string(projectRunes[:maxProjectLength]))
+	}
 	lead.CreatedAt = time.Now()
 
 	id, err := h.Database.Create(r.Context(), lead)
@@ -104,9 +110,13 @@ func (h *Handlers) HandleCreateLead(w http.ResponseWriter, r *http.Request) {
 			}
 
 			createdAt := lead.CreatedAt.In(time.FixedZone("UTC+5", 5*60*60)).Format("15:04 02.01")
+			projectLine := ""
+			if lead.Project != "" {
+				projectLine = "\n" + html.EscapeString(lead.Project)
+			}
 			msg := fmt.Sprintf(
-				"<b>Заявка %d</b>\n\n<code>%s</code>\n<blockquote>%s\n%s</blockquote>",
-				lead.ID, html.EscapeString(phone), html.EscapeString(lead.Name), createdAt,
+				"<b>Заявка %d</b>\n\n<code>%s</code>%s\n<blockquote>%s\n%s</blockquote>",
+				lead.ID, html.EscapeString(phone), projectLine, html.EscapeString(lead.Name), createdAt,
 			)
 			body, _ := json.Marshal(map[string]string{"message": msg})
 			req, err := http.NewRequest("POST", h.RelayURL+"/notify", bytes.NewReader(body))

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import Header from './components/Header/Header';
 import Hero from './components/Hero/Hero';
 import Projects from './components/Projects/Projects';
@@ -9,17 +10,19 @@ import Footer from './components/Footer/Footer'; // <-- Добавили имп�
 import Contacts from './components/Contacts/Contacts';
 
 function App() {
+  const [leadProject, setLeadProject] = useState('');
+
   return (
     <>
       <Header />
       <main>
         <Hero />
         {/* Проекты со скроллом, которые мы сделали */}
-        <Projects /> 
+        <Projects onRequestPrice={setLeadProject} />
         <Technologies /> 
         <About />
         <Reviews />
-        <LeadForm />
+        <LeadForm project={leadProject} />
         <Contacts />
       </main>
       <Footer /> {/* <-- Добавили в самый низ */}

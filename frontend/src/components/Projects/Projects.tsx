@@ -4,7 +4,7 @@ import './Projects.css';
 
 type Project = (typeof projectsData)[number];
 
-const Projects = () => {
+const Projects = ({ onRequestPrice }: { onRequestPrice: (project: string) => void }) => {
   const planDialog = useRef<HTMLDialogElement>(null);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
 
@@ -34,7 +34,9 @@ const Projects = () => {
                   <button type="button" aria-haspopup="dialog" onClick={() => setSelectedProject(project)}>
                     Смотреть планировку
                   </button>
-                  <a href="#lead-form">Узнать стоимость</a>
+                  <a href="#lead-form" onClick={() => onRequestPrice(`Проект ${project.id}, ${project.area} м²`)}>
+                    Узнать стоимость
+                  </a>
                 </div>
               </div>
             </article>

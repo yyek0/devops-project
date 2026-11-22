@@ -1,10 +1,9 @@
 import { useState, type FormEvent, type ChangeEvent } from 'react';
 import { submitLead } from '../../api/leads';
-import type { ILead } from '../../types';
 import './LeadForm.css';
 
-const LeadForm = () => {
-  const [formData, setFormData] = useState<ILead>({ name: '', phone: '' });
+const LeadForm = ({ project }: { project: string }) => {
+  const [formData, setFormData] = useState({ name: '', phone: '' });
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [fieldErrors, setFieldErrors] = useState<{name?: string, phone?: string}>({});
 
@@ -73,6 +72,7 @@ const LeadForm = () => {
       await submitLead({
         name: formData.name,
         phone: cleanPhone,
+        project,
       });
       setStatus('success');
       setFormData({ name: '', phone: '' });
