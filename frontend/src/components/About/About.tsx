@@ -54,12 +54,12 @@ const About = () => {
             </p>
             <div className="about-stats">
               <div className="stat-item">
-                <span className="stat-num">12</span>
-                <span className="stat-label">Лет на рынке</span>
+                <span className="stat-num">8</span>
+                <span className="stat-label">лет на рынке</span>
               </div>
               <div className="stat-item">
-                <span className="stat-num">48</span>
-                <span className="stat-label">Готовых вилл</span>
+                <span className="stat-num">100+</span>
+                <span className="stat-label">выполненных проектов</span>
               </div>
             </div>
           </div>

@@ -23,45 +23,78 @@
   letter-spacing: -1px;
 }
 
-.clients-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
+.clients-window {
+  /* Time for a portrait to cross the visible width of the strip. */
+  --clients-crossing-time: 20s;
+  --clients-visible: 3;
+  --clients-gap: clamp(8px, 2vw, 24px);
+  /* Hide the two edge slivers so at most three portraits are visible during motion. */
+  --clients-fade-edge: calc((100% / var(--clients-visible) - var(--clients-gap)) / 2);
+  max-width: 1120px;
+  margin-inline: auto;
+  overflow: hidden;
+  mask-image: linear-gradient(
+    to right,
+    transparent var(--clients-fade-edge),
+    #000 31%,
+    #000 69%,
+    transparent calc(100% - var(--clients-fade-edge))
+  );
 }
 
-.client-card {
-  overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 12%);
-  border-radius: 12px;
-  background: #202124;
+.clients-track {
+  display: flex;
+  width: calc(200% * var(--clients-count) / var(--clients-visible));
+  /* The visible part of the gradient spans roughly two card steps. */
+  animation: clients-scroll
+    calc(var(--clients-crossing-time) * var(--clients-count) / (var(--clients-visible) - 1))
+    linear infinite;
+  animation-play-state: paused;
+}
+
+.clients-track[data-ready="true"] {
+  animation-play-state: running;
+}
+
+.clients-group {
+  flex: 0 0 50%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--clients-count), minmax(0, 1fr));
+  gap: var(--clients-gap);
+  box-sizing: border-box;
+  /* Use the same gap where the two groups meet. */
+  padding-inline-end: var(--clients-gap);
+}
+
+@keyframes clients-scroll {
+  to {
+    /* Half the track is one complete group, including its trailing gap. */
+    transform: translate3d(-50%, 0, 0);
+  }
 }
 
 .client-card img {
   display: block;
   width: 100%;
+  height: auto;
   aspect-ratio: 3 / 4;
-  object-fit: contain;
-  background: #151618;
+  object-fit: cover;
 }
 
 .client-card-details {
-  padding: 18px;
+  padding: clamp(6px, 1.4vw, 18px) 0 0;
 }
 
 .client-card-details h3 {
-  margin: 0 0 8px;
-  font-size: 1.1rem;
+  margin: 0 0 4px;
+  font-size: clamp(0.8125rem, 1.6vw, 1.1rem);
 }
 
 .client-card-details p {
   margin: 0;
   color: #ccc;
-}
-
-@media (min-width: 1200px) {
-  .clients-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
+  font-size: clamp(0.75rem, 1.5vw, 1rem);
 }
 
 @media (max-width: 768px) {
@@ -72,8 +105,25 @@
   .reviews-container h2 {
     margin-bottom: 32px;
   }
+}
 
-  .clients-grid {
-    grid-template-columns: minmax(0, 1fr);
+@media (prefers-reduced-motion: reduce) {
+  .clients-window {
+    mask-image: none;
+  }
+
+  .clients-track {
+    width: 100%;
+    animation: none;
+  }
+
+  .clients-group {
+    flex-basis: 100%;
+    grid-template-columns: repeat(var(--clients-visible), minmax(0, 1fr));
+    padding-inline-end: 0;
+  }
+
+  .clients-group[aria-hidden="true"] {
+    display: none;
   }
 }
