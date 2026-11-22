@@ -5,7 +5,7 @@ const clients = [
   { photo: 'alekseevy.jpg', name: 'Сергей и Диана Алексеевы' },
   { photo: 'gainiyatovy.jpg', name: 'Арсений и Оксана Гайниятовы' },
   { photo: 'timiryanova.jpg', name: 'Юлия Тимирьянова' },
-  { photo: 'vinokurovy.jpg', name: 'Игорь и Алена Винокуровы' },
+  { photo: 'yangildiny.jpg', name: 'Аяз и Ванесса Янгильдины' },
 ];
 
 const Reviews = () => (
