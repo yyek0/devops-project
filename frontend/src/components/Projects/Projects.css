@@ -17,19 +17,83 @@
   letter-spacing: 2px;
 }
 
-.projects-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
+.projects-slider {
+  position: relative;
+}
+
+.projects-scroll-wrapper {
+  --project-width: min(420px, 72%);
+  --project-gap: clamp(8px, 2vw, 30px);
+  display: flex;
+  gap: var(--project-gap);
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 20px 36px;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.projects-scroll-wrapper::-webkit-scrollbar {
+  display: none;
+}
+
+.project-slide {
+  display: flex;
+  flex: 0 0 var(--project-width);
+  min-width: 0;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
 }
 
 .project-card {
+  flex: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   border-radius: 12px;
   background: var(--surface-color);
   box-shadow: 0 10px 30px rgb(0 0 0 / 8%);
+  transform: scale(0.9);
+  filter: grayscale(70%) brightness(85%);
+  opacity: 0.65;
+  transition: transform 300ms ease-out, filter 300ms ease-out, opacity 300ms ease-out;
+}
+
+.project-card-active {
+  transform: scale(1);
+  filter: none;
+  opacity: 1;
+}
+
+.projects-arrow {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid #eaeaea;
+  border-radius: 50%;
+  background: var(--surface-color);
+  color: var(--primary-color);
+  box-shadow: 0 4px 15px rgb(0 0 0 / 8%);
+  cursor: pointer;
+}
+
+.projects-arrow:hover {
+  background: var(--accent-color);
+}
+
+.projects-arrow-left {
+  left: 8px;
+}
+
+.projects-arrow-right {
+  right: 8px;
 }
 
 .project-facade {
@@ -164,12 +228,6 @@ html:has(.project-plan[open]) {
   object-fit: contain;
 }
 
-@media (min-width: 1200px) {
-  .projects-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 768px) {
   .projects-section {
     padding: 64px 16px;
@@ -179,7 +237,13 @@ html:has(.project-plan[open]) {
     margin-bottom: 32px;
   }
 
-  .projects-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .projects-arrow {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-card {
+    transition: none;
   }
 }
