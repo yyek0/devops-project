@@ -2,8 +2,7 @@
 
 @font-face {
   font-family: 'Aktifo-A';
-  src: url('/fonts/AKTIFO-A-BOLD_0.ttf') format('ttf'), /* Путь к твоему файлу */
-       url('/fonts/AKTIFO-A-BOLD_0.ttf') format('ttf');
+  src: url('./fonts/AKTIFO-A-BOLD_0.ttf') format('truetype');
   font-weight: 700; /* Укажи вес файла (например, 400 для обычного, 700 для жирного) */
   font-style: normal;
   font-display: swap; /* Чтобы текст не мигал при загрузке */

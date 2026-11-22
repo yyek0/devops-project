@@ -1,31 +1,11 @@
 import './Footer.css';
 import { Logo } from '../Logo/Logo';
-import { useState, useEffect } from 'react';
-
-
-
 const Footer = () => {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
-  
-    useEffect(() => {
-      const handleScroll = () => {
-        setIsScrolled(window.scrollY > 50);
-      };
-      window.addEventListener('scroll', handleScroll);
-      return () => window.removeEventListener('scroll', handleScroll);
-    }, []);
-  
-    const closeMenu = () => {
-      setIsMenuOpen(false);
-      document.body.style.overflow = 'auto';
-    };
-  
-    const scrollToTop = (e: React.MouseEvent) => {
-      e.preventDefault();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      closeMenu();
-    };
+  const scrollToTop = (e: React.MouseEvent) => {
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.body.style.overflow = 'auto';
+  };
 
   return (
     <footer className="footer" id="contact">

@@ -1,231 +1,79 @@
 .reviews-section {
-  padding: 120px 0;
-  position: relative;
-  background-color: #151618; /* Глубокий темный цвет */
-  color: #ffffff;
-  overflow: hidden;
-  z-index: 1;
-}
-
-/* --- МАГИЯ ОБЩЕГО ФОНА --- */
-/* 1. Архитектурная сетка-чертеж */
-.reviews-section::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background-image: 
-    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  padding: 120px 20px;
+  background-color: #151618;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 3%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 3%) 1px, transparent 1px);
   background-size: 40px 40px;
-  z-index: -2;
-  pointer-events: none;
+  color: #fff;
 }
 
-/* 2. Медленно движущееся теплое свечение (акцентный цвет) */
-.reviews-section::after {
-  content: '';
-  position: absolute;
-  top: -50%; left: -50%;
-  width: 200%; height: 200%;
-  background: radial-gradient(circle at 50% 50%, rgba(203, 165, 122, 0.05) 0%, transparent 40%);
-  animation: rotateGlow 30s linear infinite;
-  z-index: -1;
-  pointer-events: none;
-}
-
-@keyframes rotateGlow {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
-/* --- ЗАГОЛОВОК --- */
 .reviews-container {
   max-width: 1400px;
   margin: 0 auto;
 }
 
-.reviews-section .section-header {
-  margin-bottom: 70px;
-  padding: 0 20px;
-  position: relative;
-}
-
-.reviews-section .section-header h2 {
+.reviews-container h2 {
+  margin: 0 0 60px;
   color: var(--accent-color);
-  text-align: center;
-  font-size: 3rem;
+  font-size: clamp(2rem, 5vw, 3rem);
   font-weight: 300;
+  text-align: center;
   text-transform: uppercase;
   letter-spacing: -1px;
 }
 
-.reviews-section .section-header p {
-  color: rgba(255, 255, 255, 0.6);
-  text-align: center;
-  font-size: 1.1rem;
-  margin-top: 15px;
+.clients-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
 }
 
-/* --- КАРУСЕЛЬ --- */
-.slider-wrapper {
-  width: 100%;
-  position: relative;
-  -webkit-mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
-  mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
-  padding: 20px 0;
-}
-
-.reviews-track {
-  display: flex;
-  gap: 30px;
-  width: max-content;
-  animation: scrollTrack 200s linear infinite;
-}
-
-.reviews-track:hover {
-  animation-play-state: paused; /* Остановка при чтении */
-}
-
-@keyframes scrollTrack {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(calc(-50% - 15px)); }
-}
-
-/* --- КАРТОЧКА С ФОТОГРАФИЕЙ ДОМА --- */
-.review-card {
-  width: 450px;
-  height: 550px; /* Фиксируем высоту, чтобы фото смотрелось как постер */
-  flex-shrink: 0;
-  border-radius: 16px;
-  position: relative;
+.client-card {
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  display: flex;
-  align-items: flex-end; /* Прижимаем контент к низу */
-  cursor: pointer;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 12px;
+  background: #202124;
 }
 
-/* Само фото дома */
-.review-card-bg {
-  position: absolute;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background-size: cover;
-  background-position: center;
-  transition: transform 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  z-index: 1;
-}
-
-/* Эффект увеличения фото при наведении */
-.review-card:hover .review-card-bg {
-  transform: scale(1.1);
-}
-
-/* Градиент поверх фото: сверху прозрачный, снизу глухой черный */
-.review-card-overlay {
-  position: absolute;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background: linear-gradient(to bottom, rgba(15, 15, 15, 0.1) 0%, rgba(15, 15, 15, 0.6) 40%, rgba(15, 15, 15, 0.95) 100%);
-  transition: background 0.4s ease;
-  z-index: 2;
-}
-
-.review-card:hover .review-card-overlay {
-  background: linear-gradient(to bottom, rgba(15, 15, 15, 0.2) 0%, rgba(15, 15, 15, 0.7) 40%, rgba(15, 15, 15, 0.98) 100%);
-}
-
-/* Текст отзыва */
-.review-content {
-  position: relative;
-  z-index: 3;
-  padding: 40px;
+.client-card img {
+  display: block;
   width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: contain;
+  background: #151618;
 }
 
-.quote-icon {
-  position: absolute;
-  top: -20px;
-  right: 30px;
-  font-size: 5rem;
-  line-height: 1;
- font-family: var(--font-accent);
-  color: var(--accent-color);
-  opacity: 0.3;
+.client-card-details {
+  padding: 18px;
 }
 
-.stars {
-  margin-bottom: 20px;
-  color: var(--accent-color);
+.client-card-details h3 {
+  margin: 0 0 8px;
   font-size: 1.1rem;
-  letter-spacing: 3px;
 }
 
-.review-text {
-  font-size: 1.05rem;
-  line-height: 1.6;
-  color: rgba(255, 255, 255, 0.95);
-  margin-bottom: 30px;
-  display: -webkit-box;
-  -webkit-line-clamp: 5; /* Обрезаем слишком длинный текст (максимум 5 строк) */
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+.client-card-details p {
+  margin: 0;
+  color: #ccc;
 }
 
-.review-author h4 {
-  font-family: var(--font-accent);
-  font-size: 1.5rem;
-  font-weight: 600;
-  text-transform: none; /* Убираем uppercase, чтобы засечки смотрелись красиво */
-  font-style: italic; /* Курсив придаст лоску */
+@media (min-width: 1200px) {
+  .clients-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 
-.review-author span {
-  font-size: 0.85rem;
-  color: rgba(255, 255, 255, 0.6);
-  font-weight: 400;
-}
-
-/* --- Адаптив для телефонов (Включаем свайп!) --- */
 @media (max-width: 768px) {
-  
-  /* 1. Отключаем автоматическую анимацию ленты */
-  .reviews-track {
-    animation: none;
-    padding: 0 20px; /* Отступы по бокам, чтобы первая карточка не прилипала к краю */
+  .reviews-section {
+    padding: 64px 16px;
   }
 
-  /* 2. Делаем обертку скроллируемой */
-  .slider-wrapper {
-    overflow-x: auto;
-    scroll-snap-type: x mandatory; /* Включаем "магнит" для карточек */
-    -webkit-overflow-scrolling: touch; /* Включаем инерционный скролл для iPhone */
-    
-    /* Прячем некрасивый ползунок скролла (Firefox) */
-    scrollbar-width: none; 
+  .reviews-container h2 {
+    margin-bottom: 32px;
   }
 
-  /* Прячем ползунок скролла (Chrome, Safari, Edge) */
-  .slider-wrapper::-webkit-scrollbar {
-    display: none;
-  }
-
-  /* 3. Настраиваем саму карточку под мобилку */
-  .review-card {
-    /* Ширина привязана к размеру экрана (85%), чтобы было видно краешек следующей карточки */
-    width: 85vw; 
-    max-width: 340px;
-    height: 450px;
-    
-    /* Указываем браузеру магнитить карточку ровно по центру экрана при свайпе */
-    scroll-snap-align: center; 
-  }
-  
-  .review-content {
-    padding: 30px 25px;
-  }
-  
-  .reviews-section .section-header h2 {
-    font-size: 2.2rem;
+  .clients-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
-

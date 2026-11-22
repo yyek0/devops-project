@@ -1,293 +1,185 @@
 .projects-section {
   padding: 120px 20px;
-  background: radial-gradient(circle at center, #ffffff 0%, #f4f4f4 100%);
-  color: #111;
-  overflow: hidden;
+  background: radial-gradient(circle at center, #fff 0%, #f4f4f4 100%);
 }
 
 .projects-container {
-  /* Расширил контейнер, чтобы огромные карточки не казались зажатыми */
-  max-width: 1600px; 
+  max-width: 1400px;
   margin: 0 auto;
 }
 
-.projects-header {
+.projects-heading {
+  margin: 0 0 60px;
+  color: var(--accent-color);
+  font-size: clamp(2rem, 5vw, 3.5rem);
   text-align: center;
-  margin-bottom: 60px;
-}
-
-.projects-header h2 {
-  font-size: 3.5rem;
-  font-weight: 700; 
-  margin-bottom: 15px;
   text-transform: uppercase;
   letter-spacing: 2px;
-  color: var(--accent-color, #cba57a);
 }
 
-.projects-header p {
-  font-size: 1.3rem;
-  color: #666;
-  max-width: 600px;
-  margin: 0 auto;
+.projects-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
 }
 
-/* --- ОБЕРТКИ СЛАЙДЕРА --- */
-/* 1. Главная обертка: растягиваем на весь экран */
-.slider-main-wrapper {
-  position: relative;
-  width: 100%;
-  /* Убрали max-width: 1200px и padding, чтобы лента скролла не зажималась */
-  max-width: 100%; 
-  margin: 0 auto;
-}
-
-/* 2. Лента скролла: идеальное центрирование через vw */
-.projects-scroll-wrapper {
-  display: flex;
-  gap: 50px;
-  align-items: center;
-  overflow-x: auto;
-  
-  /* 50vw - это ровно половина экрана. 210px - половина карточки. */
-  /* Теперь активная карточка ВСЕГДА будет по центру любого монитора */
-  padding: 80px calc(50vw - 210px); 
-  
-  scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  width: 100%;
-  box-sizing: border-box; /* Важно, чтобы padding не ломал ширину */
-}
-
-.projects-scroll-wrapper::-webkit-scrollbar {
-  display: none;
-}
-
-/* --- КАРТОЧКА-ПОСТЕР (УВЕЛИЧЕННЫЙ РАЗМЕР) --- */
-.project-poster {
-  position: relative;
-  flex: 0 0 420px; /* Сделали шире */
-  height: 560px;   /* Сделали выше */
-  border-radius: 12px;
-  overflow: hidden;
-  scroll-snap-align: center; 
-  
-  /* БОКОВЫЕ КАРТОЧКИ: Абсолютно серые, темные и приглушенные (0.85 от размера) */
-  transform: scale(0.85); 
-  filter: grayscale(100%) brightness(50%); 
-  transition: transform 0.5s cubic-bezier(0.25, 1, 0.5, 1), filter 0.5s ease;
-  box-shadow: 0 10px 20px rgba(0,0,0,0.05);
-}
-
-/* --- ЦЕНТРАЛЬНАЯ КАРТОЧКА --- */
-.project-poster.active-3d {
-  /* Увеличиваем её еще сильнее, чтобы выделялась */
-  transform: scale(1.1); 
-  /* Возвращаем полные цвета */
-  filter: grayscale(0%) brightness(100%); 
-  box-shadow: 0 25px 50px rgba(0,0,0,0.25);
-  z-index: 5;
-}
-
-.poster-bg {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 10s ease; 
-}
-
-.project-poster.active-3d:hover .poster-bg {
-  transform: scale(1.15); 
-}
-
-/* --- БЛОК С ИНФОРМАЦИЕЙ --- */
-.poster-info {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  padding: 60px 30px 30px;
-  background: linear-gradient(to top, rgba(15, 15, 15, 0.95) 0%, rgba(15, 15, 15, 0.5) 50%, transparent 100%);
+.project-card {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface-color);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 8%);
 }
 
-.project-meta {
+.project-facade {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  border-radius: inherit;
+}
+
+.project-facade img {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: inherit;
+}
+
+.project-card-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+}
+
+.project-card-content h3 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.project-card-content p {
+  margin: 8px 0 20px;
+  color: #555;
+  line-height: 1.5;
+}
+
+.project-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.project-actions button,
+.project-actions a {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--accent-color);
+  border-radius: 6px;
+  color: var(--primary-color);
+  font: 600 0.9rem var(--font-body);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--transition-smooth);
+}
+
+.project-actions button {
+  background: transparent;
+}
+
+.project-actions button:hover {
+  background: #f7efe7;
+}
+
+.project-actions a {
+  background: var(--accent-color);
+}
+
+.project-actions a:hover {
+  background: var(--accent-hover);
+}
+
+html:has(.project-plan[open]) {
+  overflow: hidden;
+}
+
+.project-plan {
+  box-sizing: border-box;
+  width: min(760px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-color);
+  color: var(--primary-color);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 30%);
+}
+
+.project-plan::backdrop {
+  background: rgb(17 17 17 / 80%);
+}
+
+.project-plan-content {
+  padding: 12px;
+}
+
+.project-plan-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 0.9rem;
-  text-shadow: 0px 0px 5px rgba(0, 0, 0, 1);
-  color: #ddd;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 8px;
 }
 
-.poster-info h3 {
-  font-size: 1.6rem;
-  font-weight: 500;
-  margin-bottom: 5px;
-  text-transform: uppercase;
-  color: #fff;
+.project-plan-header h3 {
+  margin: 0;
+  font-size: 1.1rem;
 }
 
-.project-price {
-  font-size: 1.3rem;
-  color: var(--accent-color, #cba57a);
-  font-weight: 600;
-}
-
-/* --- КНОПКА "ОБСУДИТЬ ПРОЕКТ" --- */
-.project-hover-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0; 
-  transition: opacity 0.4s ease;
-  z-index: 10;
-}
-
-.project-poster.active-3d:hover .project-hover-overlay {
-  opacity: 1; 
-}
-
-.btn-details {
-  background: var(--accent-color, #cba57a);
-  color: #fff;
-  padding: 18px 35px; /* Сделали кнопку чуть больше под новый размер */
-  text-decoration: none;
-  font-weight: 600;
-  font-size: 0.9rem;
-  letter-spacing: 1px;
-  transition: all 0.3s ease;
-  box-shadow: 0 4px 15px rgba(203, 165, 122, 0.4);
-}
-
-.btn-details:hover {
-  background: #111;
-  color: #fff;
-  transform: scale(1.05);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
-}
-
-/* --- СТРЕЛКИ СЛАЙДЕРА --- */
-.slider-arrow {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  border: 1px solid #eaeaea;
-  background: #ffffff;
-  color: #111;
-  box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+.project-plan-header button {
+  flex: 0 0 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 6px;
+  background: #f4f4f4;
+  color: inherit;
+  font-size: 1.5rem;
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 10;
-  transition: all 0.3s ease;
 }
 
-
-.slider-arrow:hover {
-  background: var(--accent-color, #cba57a);
-  border-color: var(--accent-color, #cba57a);
-  color: #fff;
-  transform: translateY(-50%) scale(1.1);
+.project-plan-header button:hover {
+  background: #eee1d3;
 }
 
-/* Просто задаем фиксированный отступ от краев экрана */
-.slider-arrow.left { 
-  left: 30px; 
+.project-plan img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  max-height: calc(100dvh - 112px);
+  object-fit: contain;
 }
 
-.slider-arrow.right { 
-  right: 30px; 
-}
-
-/* --- АДАПТИВ (ПЕРЕСЧИТАНО ПОД НОВЫЕ РАЗМЕРЫ) --- */
-@media (max-width: 1200px) {
-  .project-poster {
-    flex: 0 0 340px;
-    height: 480px;
-  }
-  .projects-scroll-wrapper {
-    padding: 80px calc(50% - 170px); 
-    gap: 30px;
+@media (min-width: 1200px) {
+  .projects-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 768px) {
-  .slider-main-wrapper { padding: 0; }
-  .slider-arrow { display: none; } 
-  .projects-scroll-wrapper {
-    gap: 10px;
-    padding: 40px calc(50% - 140px);
-  }
-  .project-poster {
-    flex: 0 0 280px; 
-    height: 420px;
-  }
-  .project-hover-overlay {
-    opacity: 1; 
-    background: transparent;
-    align-items: flex-start;
-    margin-top: 20px;
-    padding-bottom: px;
-  }
-
-  /* 1. Спасаем заголовок от шапки! Делаем большой отступ сверху */
   .projects-section {
-    padding-top: 100px; /* Сдвигаем всю секцию вниз из-под черной шапки */
-    padding-bottom: 60px;
+    padding: 64px 16px;
   }
 
-  /* 2. Уменьшаем сам текст заголовка, чтобы он красиво смотрелся на узком экране */
-  .projects-header h2 {
-    font-size: 2.2rem; /* Был 3.5rem, делаем поменьше */
-    line-height: 1.1;  /* Уменьшаем расстояние между строками */
-    margin-bottom: 15px;
-  }
-  
-  .projects-header p {
-    font-size: 0.95rem; /* Описание тоже чуть-чуть уменьшаем */
-    padding: 0 10px;
+  .projects-heading {
+    margin-bottom: 32px;
   }
 
-  /* 3. Уменьшаем тексты внутри самой карточки, чтобы длинные названия влезали */
-  .poster-info {
-    padding: 20px 15px 15px; /* Делаем внутренние отступы поменьше */
-  }
-
-  .poster-info h3 {
-    font-size: 1.1rem; /* Название виллы делаем компактнее */
-    white-space: normal; /* Разрешаем тексту переноситься на новую строку, если он не влезает */
-    line-height: 1.2;
-  }
-
-  .project-price {
-    font-size: 0.9rem; /* Цену тоже немного уменьшаем */
-  }
-  
-  .project-meta {
-    font-size: 0.8rem; /* Мета-информация (метры, этажи) */
-  }
-
-  /* 4. Кнопку "ОБСУДИТЬ ПРОЕКТ" делаем аккуратнее */
-  .btn-details {
-    padding: 12px 20px;
-    font-size: 0.8rem;
+  .projects-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
