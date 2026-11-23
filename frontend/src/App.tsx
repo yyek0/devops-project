@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Header from './components/Header/Header';
 import Hero from './components/Hero/Hero';
+import Intro from './components/Intro';
 import Projects from './components/Projects/Projects';
 import Technologies from './components/Technologies/Technologies';
 import About from './components/About/About';
@@ -18,6 +19,7 @@ function App() {
       <Header />
       <main>
         <Hero />
+        <Intro />
         {/* Проекты со скроллом, которые мы сделали */}
         <Projects onRequestPrice={setLeadProject} />
         <Technologies /> 
