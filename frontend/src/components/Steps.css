@@ -80,3 +80,11 @@
     font-size: 1.125rem;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .steps-item {
+    /* Override Motion's inline styles, including before the item enters view. */
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

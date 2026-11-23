@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion';
 import './Steps.css';
 
 const steps = [
@@ -45,7 +46,14 @@ function Steps() {
       <h2 id="steps-heading" className="steps-heading">Этапы строительства</h2>
       <ol className="steps-list" role="list">
         {steps.map(({ title, description }, index) => (
-          <li className="steps-item" key={title}>
+          <motion.li
+            className="steps-item"
+            key={title}
+            initial={{ opacity: 0, y: 40 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6, ease: 'easeOut', delay: index * 0.1 }}
+          >
             <span className="steps-number" aria-hidden="true">
               {String(index + 1).padStart(2, '0')}
             </span>
@@ -53,7 +61,7 @@ function Steps() {
               <h3>{title}</h3>
               <p>{description}</p>
             </div>
-          </li>
+          </motion.li>
         ))}
       </ol>
     </section>
