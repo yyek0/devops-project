@@ -54,15 +54,13 @@
   border-radius: 12px;
   background: var(--surface-color);
   box-shadow: 0 10px 30px rgb(0 0 0 / 8%);
-  transform: scale(0.9);
-  filter: grayscale(70%) brightness(85%);
-  opacity: 0.65;
-  transition: transform 300ms ease-out, filter 300ms ease-out, opacity 300ms ease-out;
+  transform: scale(0.78);
+  opacity: 0.85;
+  transition: transform 350ms ease-out, opacity 350ms ease-out;
 }
 
 .project-card-active {
   transform: scale(1);
-  filter: none;
   opacity: 1;
 }
 
