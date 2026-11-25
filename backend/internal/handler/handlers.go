@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -69,11 +70,15 @@ func (h *Handlers) HandleCheckHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) HandleCreateLead(w http.ResponseWriter, r *http.Request) {
-	var lead models.Lead
-	if err := json.NewDecoder(r.Body).Decode(&lead); err != nil {
+	var input struct {
+		models.Lead
+		Message json.RawMessage `json:"message"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		h.respondWithError(w, "Не удалось сохранить заявку", http.StatusBadRequest, err)
 		return
 	}
+	lead := input.Lead
 
 	if err := lead.Validate(); err != nil {
 		h.respondWithError(w, "Неверный формат данных", http.StatusBadRequest, err)
@@ -100,6 +105,52 @@ func (h *Handlers) HandleCreateLead(w http.ResponseWriter, r *http.Request) {
 	)
 
 	lead.ID = id
+
+	if sheetsURL := os.Getenv("SHEETS_URL"); sheetsURL != "" {
+		go func() {
+			var message string
+			if len(input.Message) > 0 {
+				if err := json.Unmarshal(input.Message, &message); err != nil {
+					h.Logger.Warn("sheets: неверный формат сообщения", zap.Error(err))
+					return
+				}
+			}
+
+			body, err := json.Marshal(map[string]any{
+				"id":         lead.ID,
+				"name":       lead.Name,
+				"phone":      lead.Phone,
+				"message":    message,
+				"project":    lead.Project,
+				"created_at": lead.CreatedAt.Format(time.RFC3339),
+			})
+			if err != nil {
+				h.Logger.Warn("sheets: не удалось подготовить заявку", zap.Error(err))
+				return
+			}
+
+			client := &http.Client{
+				Timeout: 10 * time.Second,
+				CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+					return http.ErrUseLastResponse
+				},
+			}
+			resp, err := client.Post(sheetsURL, "application/json", bytes.NewReader(body))
+			if err != nil {
+				if cause := errors.Unwrap(err); cause != nil {
+					err = cause
+				}
+				h.Logger.Warn("sheets: не удалось отправить заявку", zap.Error(err))
+				return
+			}
+			if resp.StatusCode != http.StatusOK {
+				h.Logger.Warn("sheets: неожиданный статус", zap.Int("status", resp.StatusCode))
+			}
+			if err := resp.Body.Close(); err != nil {
+				h.Logger.Warn("sheets: не удалось закрыть ответ", zap.Error(err))
+			}
+		}()
+	}
 
 	if h.RelayURL != "" {
 		go func() {
