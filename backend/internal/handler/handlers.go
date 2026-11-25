@@ -131,9 +131,6 @@ func (h *Handlers) HandleCreateLead(w http.ResponseWriter, r *http.Request) {
 
 			client := &http.Client{
 				Timeout: 10 * time.Second,
-				CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-					return http.ErrUseLastResponse
-				},
 			}
 			resp, err := client.Post(sheetsURL, "application/json", bytes.NewReader(body))
 			if err != nil {
