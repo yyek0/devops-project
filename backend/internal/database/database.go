@@ -86,7 +86,7 @@ func (db *PostgresDB) Create(ctx context.Context, lead models.Lead) (int, error)
 
 func (db *PostgresDB) GetAll(ctx context.Context) ([]models.Lead, error) {
 	sqlQuery := `
-		SELECT id, name, phone, created_at, COALESCE(project, '')
+		SELECT id, name, phone, created_at, COALESCE(project, ''), status
 		FROM leads
 	`
 	var leads []models.Lead
@@ -105,6 +105,7 @@ func (db *PostgresDB) GetAll(ctx context.Context) ([]models.Lead, error) {
 			phone     string
 			createdat time.Time
 			project   string
+			status    string
 		)
 
 		if err := rows.Scan(
@@ -113,6 +114,7 @@ func (db *PostgresDB) GetAll(ctx context.Context) ([]models.Lead, error) {
 			&phone,
 			&createdat,
 			&project,
+			&status,
 		); err != nil {
 			// log it
 			return leads, err
@@ -123,10 +125,11 @@ func (db *PostgresDB) GetAll(ctx context.Context) ([]models.Lead, error) {
 			Phone:     phone,
 			CreatedAt: createdat,
 			Project:   project,
+			Status:    status,
 		})
 	}
 
-	return leads, nil
+	return leads, rows.Err()
 
 }
 
@@ -155,7 +158,7 @@ func (db *PostgresDB) UpdateStatus(ctx context.Context, id int, status string) e
 
 func (db *PostgresDB) Get(ctx context.Context, id int) (models.Lead, error) {
 	sqlQuery := `
-		SELECT name, phone, created_at, COALESCE(project, '')
+		SELECT name, phone, created_at, COALESCE(project, ''), status
 		FROM leads
 		WHERE id = $1
 	`
@@ -167,6 +170,7 @@ func (db *PostgresDB) Get(ctx context.Context, id int) (models.Lead, error) {
 		phone     string
 		createdAt time.Time
 		project   string
+		status    string
 	)
 
 	if err := row.Scan(
@@ -174,6 +178,7 @@ func (db *PostgresDB) Get(ctx context.Context, id int) (models.Lead, error) {
 		&phone,
 		&createdAt,
 		&project,
+		&status,
 	); err != nil {
 		return models.Lead{}, err
 	}
@@ -184,5 +189,6 @@ func (db *PostgresDB) Get(ctx context.Context, id int) (models.Lead, error) {
 		Phone:     phone,
 		CreatedAt: createdAt,
 		Project:   project,
+		Status:    status,
 	}, nil
 }
