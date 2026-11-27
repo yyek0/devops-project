@@ -12,6 +12,7 @@ type Lead struct {
 	Phone     string    `json:"phone"`
 	Project   string    `json:"project,omitempty"`
 	Status    string    `json:"status"`
+	Source    string    `json:"source"`
 	CreatedAt time.Time `json:"time"`
 }
 

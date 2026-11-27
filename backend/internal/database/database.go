@@ -71,12 +71,12 @@ func (db *PostgresDB) Ping(ctx context.Context) error {
 
 func (db *PostgresDB) Create(ctx context.Context, lead models.Lead) (int, error) {
 	sqlQuery := `
-		INSERT INTO leads (name, phone, created_at, project)
-		VALUES ($1, $2, $3, NULLIF($4, '')) RETURNING id
+		INSERT INTO leads (name, phone, created_at, project, source)
+		VALUES ($1, $2, $3, NULLIF($4, ''), $5) RETURNING id
 	`
 
 	var id int
-	err := db.Pool.QueryRow(ctx, sqlQuery, lead.Name, lead.Phone, lead.CreatedAt, lead.Project).Scan(&id)
+	err := db.Pool.QueryRow(ctx, sqlQuery, lead.Name, lead.Phone, lead.CreatedAt, lead.Project, lead.Source).Scan(&id)
 	if err != nil {
 		return 0, err
 	}
@@ -86,7 +86,7 @@ func (db *PostgresDB) Create(ctx context.Context, lead models.Lead) (int, error)
 
 func (db *PostgresDB) GetAll(ctx context.Context) ([]models.Lead, error) {
 	sqlQuery := `
-		SELECT id, name, phone, created_at, COALESCE(project, ''), status
+		SELECT id, name, phone, created_at, COALESCE(project, ''), status, source
 		FROM leads
 	`
 	var leads []models.Lead
@@ -106,6 +106,7 @@ func (db *PostgresDB) GetAll(ctx context.Context) ([]models.Lead, error) {
 			createdat time.Time
 			project   string
 			status    string
+			source    string
 		)
 
 		if err := rows.Scan(
@@ -115,6 +116,7 @@ func (db *PostgresDB) GetAll(ctx context.Context) ([]models.Lead, error) {
 			&createdat,
 			&project,
 			&status,
+			&source,
 		); err != nil {
 			// log it
 			return leads, err
@@ -126,6 +128,7 @@ func (db *PostgresDB) GetAll(ctx context.Context) ([]models.Lead, error) {
 			CreatedAt: createdat,
 			Project:   project,
 			Status:    status,
+			Source:    source,
 		})
 	}
 
@@ -157,7 +160,7 @@ func (db *PostgresDB) UpdateStatus(ctx context.Context, id int, status string) e
 
 func (db *PostgresDB) Get(ctx context.Context, id int) (models.Lead, error) {
 	sqlQuery := `
-		SELECT name, phone, created_at, COALESCE(project, ''), status
+		SELECT name, phone, created_at, COALESCE(project, ''), status, source
 		FROM leads
 		WHERE id = $1
 	`
@@ -170,6 +173,7 @@ func (db *PostgresDB) Get(ctx context.Context, id int) (models.Lead, error) {
 		createdAt time.Time
 		project   string
 		status    string
+		source    string
 	)
 
 	if err := row.Scan(
@@ -178,6 +182,7 @@ func (db *PostgresDB) Get(ctx context.Context, id int) (models.Lead, error) {
 		&createdAt,
 		&project,
 		&status,
+		&source,
 	); err != nil {
 		return models.Lead{}, err
 	}
@@ -189,5 +194,6 @@ func (db *PostgresDB) Get(ctx context.Context, id int) (models.Lead, error) {
 		CreatedAt: createdAt,
 		Project:   project,
 		Status:    status,
+		Source:    source,
 	}, nil
 }

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/yyek0/domobeton-website/internal/database"
 	"github.com/yyek0/domobeton-website/internal/models"
@@ -91,6 +92,14 @@ func (h *Handlers) HandleCreateLead(w http.ResponseWriter, r *http.Request) {
 	projectRunes := []rune(lead.Project)
 	if len(projectRunes) > maxProjectLength {
 		lead.Project = strings.TrimSpace(string(projectRunes[:maxProjectLength]))
+	}
+	lead.Source = strings.TrimSpace(lead.Source)
+	if lead.Source == "" {
+		lead.Source = "site"
+	}
+	if utf8.RuneCountInString(lead.Source) > 50 {
+		h.respondWithError(w, "Источник заявки должен содержать не более 50 символов", http.StatusBadRequest, errors.New("lead source exceeds 50 characters"))
+		return
 	}
 	lead.CreatedAt = time.Now()
 
