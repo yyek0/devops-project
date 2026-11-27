@@ -266,7 +266,7 @@ func (h *Handlers) HandlePatchLead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch input.Status {
-	case "new", "active", "done":
+	case "new", "contacted", "estimate", "contract", "building", "done":
 	default:
 		h.respondWithError(w, "Недопустимый статус заявки", http.StatusBadRequest, fmt.Errorf("invalid lead status %q", input.Status))
 		return
