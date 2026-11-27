@@ -300,7 +300,12 @@ func (h *Handlers) HandleDeleteLead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.Database.Delete(r.Context(), id); err != nil {
+	err = h.Database.Delete(r.Context(), id)
+	switch {
+	case errors.Is(err, database.ErrLeadNotFound):
+		h.respondWithError(w, "Заявка не найдена", http.StatusNotFound, err)
+		return
+	case err != nil:
 		h.respondWithError(w, "Не удалось удалить заявку", http.StatusInternalServerError, err)
 		return
 	}

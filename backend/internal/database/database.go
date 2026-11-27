@@ -134,14 +134,13 @@ func (db *PostgresDB) GetAll(ctx context.Context) ([]models.Lead, error) {
 }
 
 func (db *PostgresDB) Delete(ctx context.Context, id int) error {
-	sqlQuery := `
-		DELETE FROM leads WHERE id = $1 
-	`
-
-	if _, err := db.Pool.Exec(ctx, sqlQuery, id); err != nil {
+	result, err := db.Pool.Exec(ctx, `DELETE FROM leads WHERE id = $1`, id)
+	if err != nil {
 		return err
 	}
-
+	if result.RowsAffected() == 0 {
+		return ErrLeadNotFound
+	}
 	return nil
 }
 
