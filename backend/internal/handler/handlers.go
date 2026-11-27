@@ -20,7 +20,7 @@ import (
 )
 
 type Handlers struct {
-	Database    database.LeadStorage
+	Database    database.Storage
 	Logger      *zap.Logger
 	RelayURL    string
 	RelaySecret string
@@ -53,7 +53,7 @@ func (h *Handlers) respondWithError(w http.ResponseWriter, userMsg string, statu
 	json.NewEncoder(w).Encode(response)
 }
 
-func NewHandler(db database.LeadStorage, lg *zap.Logger, relayURL string, relaySecret string) *Handlers {
+func NewHandler(db database.Storage, lg *zap.Logger, relayURL string, relaySecret string) *Handlers {
 	return &Handlers{
 		Database:    db,
 		Logger:      lg,

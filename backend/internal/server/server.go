@@ -99,6 +99,10 @@ func (s *Server) StartServer() error {
 	// Отправляем запрос без id в обработчик, чтобы вернуть 400.
 	router.Path("/api/leads").Methods("PATCH").HandlerFunc(s.httpHandlers.HandlePatchLead)
 	router.Path("/api/leads").Methods("DELETE", "OPTIONS").Queries("id", "{id}").HandlerFunc(s.httpHandlers.HandleDeleteLead)
+	router.Path("/api/tasks").Methods("POST", "OPTIONS").HandlerFunc(s.httpHandlers.HandleCreateTask)
+	router.Path("/api/tasks").Methods("GET", "OPTIONS").HandlerFunc(s.httpHandlers.HandleGetTasks)
+	router.Path("/api/tasks").Methods("PATCH", "OPTIONS").HandlerFunc(s.httpHandlers.HandlePatchTask)
+	router.Path("/api/tasks").Methods("DELETE", "OPTIONS").HandlerFunc(s.httpHandlers.HandleDeleteTask)
 
 	srv := &http.Server{
 		Addr:    os.Getenv("PORT"),
