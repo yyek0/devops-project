@@ -165,8 +165,59 @@
   background: var(--accent-hover);
 }
 
-html:has(.project-plan[open]) {
-  overflow: hidden;
+.project-card-individual {
+  padding: clamp(20px, 4vw, 38px);
+  color: #fff;
+  background:
+    linear-gradient(rgb(255 255 255 / 8%) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgb(255 255 255 / 8%) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(145deg, #062d24, var(--emerald-color));
+}
+
+.project-individual-copy {
+  margin-block: auto;
+  font-size: 130%;
+}
+
+.project-individual-label {
+  margin: 0 0 16px;
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+.project-individual-copy h3 {
+  margin: 0;
+  font-size: clamp(1.75rem, 3.7vw, 2.9rem);
+  font-weight: 750;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.project-individual-description {
+  max-width: 25ch;
+  margin: 16px 0 24px;
+  line-height: 1.45;
+}
+
+.project-card-individual .project-actions {
+  margin-top: 0;
+}
+
+.project-card-individual .project-actions a {
+  border-color: transparent;
+  background: #fff;
+  color: #07573e;
+  font-weight: 700;
+}
+
+.project-card-individual .project-actions a:hover,
+.project-card-individual .project-actions a:focus-visible {
+  background: #e6f8ef;
+}
+
+.project-card-individual .project-actions a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
 }
 
 .project-plan {
@@ -237,6 +288,18 @@ html:has(.project-plan[open]) {
 
   .projects-arrow {
     display: none;
+  }
+
+  .project-card-individual {
+    padding: 20px;
+  }
+
+  .project-individual-copy {
+    font-size: 100%;
+  }
+
+  .project-individual-copy h3 {
+    font-size: 1.8rem;
   }
 }
 

@@ -11,9 +11,25 @@ import LeadForm from './components/LeadForm/LeadForm';
 import FAQ from './components/FAQ';
 import Footer from './components/Footer/Footer'; // <-- Добавили импорт футера
 import Contacts from './components/Contacts/Contacts';
+import PrivateRoute from './components/PrivateRoute';
+import Dashboard from './pages/Dashboard';
+import Login from './pages/Login';
 
 function App() {
   const [leadProject, setLeadProject] = useState('');
+  const path = window.location.pathname.replace(/\/+$/, '');
+
+  if (path === '/login') {
+    return <Login />;
+  }
+
+  if (path === '/dashboard') {
+    return (
+      <PrivateRoute>
+        <Dashboard />
+      </PrivateRoute>
+    );
+  }
 
   return (
     <>

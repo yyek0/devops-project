@@ -4,10 +4,12 @@ import './Projects.css';
 
 type Project = (typeof projectsData)[number];
 
-const projectCount = projectsData.length;
-const middleSetStart = projectCount * 2;
+const individualProject = 'Индивидуальный проект';
+const slides = [...projectsData.slice(0, 3), individualProject, ...projectsData.slice(3)];
+const slideCount = slides.length;
+const middleSetStart = slideCount * 2;
 const initialIndex = middleSetStart + 1;
-const carouselProjects = Array.from({ length: 5 }, () => projectsData).flat();
+const carouselSlides = Array.from({ length: 5 }, () => slides).flat();
 
 const getCenterOffset = (slider: HTMLDivElement, slide: Element) => {
   const rect = slide.getBoundingClientRect();
@@ -18,7 +20,7 @@ const getCenterIndex = (slider: HTMLDivElement) => {
   const firstOffset = getCenterOffset(slider, slider.children[0]);
   const step = getCenterOffset(slider, slider.children[1]) - firstOffset;
   const index = Math.round(-firstOffset / step);
-  return Math.max(0, Math.min(index, carouselProjects.length - 1));
+  return Math.max(0, Math.min(index, carouselSlides.length - 1));
 };
 
 const scrollToProject = (slider: HTMLDivElement, index: number, behavior: ScrollBehavior) => {
@@ -37,7 +39,7 @@ const Projects = ({ onRequestPrice }: { onRequestPrice: (project: string) => voi
   const moveProject = useCallback((slider: HTMLDivElement, direction: -1 | 1) => {
     const index = (targetIndex.current ?? getCenterIndex(slider)) + direction;
     // Keep neighbors visible even if held keys reach the outer set before scrolling settles.
-    if (index < 2 || index >= carouselProjects.length - 2) return;
+    if (index < 2 || index >= carouselSlides.length - 2) return;
 
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
     targetIndex.current = index;
@@ -65,15 +67,14 @@ const Projects = ({ onRequestPrice }: { onRequestPrice: (project: string) => voi
     const hasScrollEnd = Reflect.has(slider, 'onscrollend');
     let settleTimer: number | undefined;
     let touching = false;
-    let lastWheelTime = -Infinity;
 
     const settle = () => {
       targetIndex.current = null;
       const index = getCenterIndex(slider);
-      const inOuterSet = index < projectCount || index >= carouselProjects.length - projectCount;
+      const inOuterSet = index < slideCount || index >= carouselSlides.length - slideCount;
       if (inOuterSet) {
         // At rest, an identical sequence can take over without a visible change.
-        const middleIndex = middleSetStart + index % projectCount;
+        const middleIndex = middleSetStart + index % slideCount;
         const focused = document.activeElement;
         if (focused !== slider && slider.contains(focused)) slider.focus({ preventScroll: true });
         scrollToProject(slider, middleIndex, 'instant');
@@ -103,15 +104,6 @@ const Projects = ({ onRequestPrice }: { onRequestPrice: (project: string) => voi
       if (event.ctrlKey) return;
       if (event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) {
         targetIndex.current = null;
-        return;
-      }
-      if (!event.cancelable) return;
-
-      event.preventDefault();
-      const now = performance.now();
-      if (now - lastWheelTime >= 180) {
-        moveProject(slider, event.deltaY > 0 ? 1 : -1);
-        lastWheelTime = now;
       }
     };
 
@@ -121,7 +113,7 @@ const Projects = ({ onRequestPrice }: { onRequestPrice: (project: string) => voi
     slider.addEventListener('touchstart', startTouch, { passive: true });
     slider.addEventListener('touchend', endTouch, { passive: true });
     slider.addEventListener('touchcancel', endTouch, { passive: true });
-    slider.addEventListener('wheel', handleWheel, { passive: false });
+    slider.addEventListener('wheel', handleWheel, { passive: true });
 
     return () => {
       observer.disconnect();
@@ -133,16 +125,26 @@ const Projects = ({ onRequestPrice }: { onRequestPrice: (project: string) => voi
       slider.removeEventListener('touchcancel', endTouch);
       slider.removeEventListener('wheel', handleWheel);
     };
-  }, [moveProject]);
+  }, []);
 
   useLayoutEffect(() => {
-    if (selectedProject) planDialog.current?.showModal();
+    const dialog = planDialog.current;
+    if (!selectedProject || !dialog) return;
+
+    dialog.showModal();
+    const initialScrollY = window.scrollY;
+    const closeOnPageScroll = () => {
+      if (window.scrollY !== initialScrollY) dialog.close();
+    };
+
+    window.addEventListener('scroll', closeOnPageScroll, { passive: true });
+    return () => window.removeEventListener('scroll', closeOnPageScroll);
   }, [selectedProject]);
 
   return (
     <section id="projects" className="projects-section">
       <div className="projects-container">
-        <h2 className="projects-heading">Выберите свой дом</h2>
+        <h2 className="projects-heading">Проекты домов</h2>
 
         <div
           className="projects-slider"
@@ -178,44 +180,68 @@ const Projects = ({ onRequestPrice }: { onRequestPrice: (project: string) => voi
             aria-label="Проекты"
             onScroll={(event) => setActiveIndex(getCenterIndex(event.currentTarget))}
           >
-            {carouselProjects.map((project, index) => (
-              <div
-                className="project-slide"
-                key={`${Math.floor(index / projectCount)}-${project.id}`}
-                inert={index < activeIndex - 3 || index > activeIndex + projectCount - 4}
-              >
-                <article className={`project-card${index % projectCount === activeIndex % projectCount ? ' project-card-active' : ''}`}>
-                  <div className="project-facade">
-                    <img
-                      src={`/images/projects/house-${project.id}.jpg`}
-                      alt={`Фасад дома площадью ${project.area} м²`}
-                      loading={loadPhotos ? 'eager' : 'lazy'}
-                    />
-                  </div>
-                  <div className="project-card-content">
-                    <h3>Проект дома, {project.area} м²</h3>
-                    <p>{project.features}</p>
-                    <div className="project-actions">
-                      <button
-                        type="button"
-                        aria-haspopup="dialog"
-                        tabIndex={index === activeIndex ? undefined : -1}
-                        onClick={() => setSelectedProject(project)}
-                      >
-                        Смотреть планировку
-                      </button>
-                      <a
-                        href="#lead-form"
-                        tabIndex={index === activeIndex ? undefined : -1}
-                        onClick={() => onRequestPrice(`Проект ${project.id}, ${project.area} м²`)}
-                      >
-                        Узнать стоимость
-                      </a>
-                    </div>
-                  </div>
-                </article>
-              </div>
-            ))}
+            {carouselSlides.map((project, index) => {
+              const isIndividual = typeof project === 'string';
+              const slideId = isIndividual ? 'individual' : project.id;
+              const isActive = index % slideCount === activeIndex % slideCount;
+              const actionTabIndex = index === activeIndex ? undefined : -1;
+
+              return (
+                <div
+                  className="project-slide"
+                  key={`${Math.floor(index / slideCount)}-${slideId}`}
+                  inert={index < activeIndex - 3 || index > activeIndex + slideCount - 4}
+                >
+                  <article className={`project-card${isActive ? ' project-card-active' : ''}${isIndividual ? ' project-card-individual' : ''}`}>
+                    {isIndividual ? (
+                      <>
+                        <div className="project-individual-copy">
+                          <p className="project-individual-label">{project}</p>
+                          <h3>Не нашли свой дом?</h3>
+                          <p className="project-individual-description">Спроектируем под ваш участок, планировку и бюджет</p>
+                        </div>
+                        <div className="project-actions">
+                          <a href="#lead-form" tabIndex={actionTabIndex} onClick={() => onRequestPrice(project)}>
+                            Обсудить проект
+                          </a>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="project-facade">
+                          <img
+                            src={`/images/projects/house-${project.id}.jpg`}
+                            alt={`Фасад дома площадью ${project.area} м²`}
+                            loading={loadPhotos ? 'eager' : 'lazy'}
+                          />
+                        </div>
+                        <div className="project-card-content">
+                          <h3>Проект дома, {project.area} м²</h3>
+                          <p>{project.features}</p>
+                          <div className="project-actions">
+                            <button
+                              type="button"
+                              aria-haspopup="dialog"
+                              tabIndex={actionTabIndex}
+                              onClick={() => setSelectedProject(project)}
+                            >
+                              Смотреть планировку
+                            </button>
+                            <a
+                              href="#lead-form"
+                              tabIndex={actionTabIndex}
+                              onClick={() => onRequestPrice(`Проект ${project.id}, ${project.area} м²`)}
+                            >
+                              Узнать стоимость
+                            </a>
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </article>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>

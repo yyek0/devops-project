@@ -8,9 +8,7 @@ const Contacts = () => {
         {/* Левая колонка: Информация */}
         <div className="contacts-info">
           <h2>СВЯЗАТЬСЯ С НАМИ</h2>
-          <p className="contacts-subtitle">
-            Мы всегда на связи. Выберите удобный способ для обсуждения вашего будущего проекта.
-          </p>
+          <p className="contacts-subtitle">Мы всегда на связи.</p>
 
           <div className="contacts-list">
             

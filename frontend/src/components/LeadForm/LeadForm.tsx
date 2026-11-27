@@ -86,8 +86,8 @@ const LeadForm = ({ project }: { project: string }) => {
     <section id="lead-form" className="lead-section">
       <div className="lead-container">
         <div className="lead-content">
-          <h2>ОБСУДИТЬ ПРОЕКТ</h2>
-          <p>Оставьте свои контакты, и наш главный архитектор свяжется с вами для первичной консультации и расчета стоимости.</p>
+          <h2>Обсудим ваш дом</h2>
+          <p>Свяжемся, чтобы уточнить задачу.</p>
         </div>
 
         <div className="lead-form-wrapper">
@@ -102,7 +102,7 @@ const LeadForm = ({ project }: { project: string }) => {
               <div className={`input-group ${fieldErrors.name ? 'has-error' : ''}`}>
                 <input 
                   type="text" 
-                  placeholder="Ваше имя" 
+                  placeholder="Имя"
                   value={formData.name}
                   onChange={handleNameChange}
                   maxLength={20}
@@ -128,7 +128,7 @@ const LeadForm = ({ project }: { project: string }) => {
                 className="btn-submit" 
                 disabled={status === 'loading'}
               >
-                {status === 'loading' ? 'ОТПРАВКА...' : 'ПОЛУЧИТЬ РАСЧЕТ'}
+                {status === 'loading' ? 'ОТПРАВКА...' : 'Обсудить проект'}
               </button>
               
               {status === 'error' && (
