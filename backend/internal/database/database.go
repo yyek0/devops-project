@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
@@ -13,11 +14,14 @@ import (
 	"github.com/yyek0/domobeton-website/internal/models"
 )
 
+var ErrLeadNotFound = errors.New("not found")
+
 type LeadStorage interface {
 	Ping(ctx context.Context) error
 	Create(ctx context.Context, lead models.Lead) (int, error)
 	GetAll(ctx context.Context) ([]models.Lead, error)
 	Get(ctx context.Context, id int) (models.Lead, error)
+	UpdateStatus(ctx context.Context, id int, status string) error
 	Delete(ctx context.Context, id int) error
 }
 
@@ -135,6 +139,17 @@ func (db *PostgresDB) Delete(ctx context.Context, id int) error {
 		return err
 	}
 
+	return nil
+}
+
+func (db *PostgresDB) UpdateStatus(ctx context.Context, id int, status string) error {
+	result, err := db.Pool.Exec(ctx, `UPDATE leads SET status = $1 WHERE id = $2`, status, id)
+	if err != nil {
+		return err
+	}
+	if result.RowsAffected() == 0 {
+		return ErrLeadNotFound
+	}
 	return nil
 }
 

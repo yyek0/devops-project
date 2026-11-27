@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"io"
 	"net/http"
 	"os"
 	"strconv"
@@ -237,6 +238,53 @@ func (h *Handlers) HandleGetLead(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 
 	json.NewEncoder(w).Encode(lead)
+}
+
+func (h *Handlers) HandlePatchLead(w http.ResponseWriter, r *http.Request) {
+	idStr := r.URL.Query().Get("id")
+	if idStr == "" {
+		h.respondWithError(w, "Не передан ID заявки", http.StatusBadRequest, errors.New("empty id query parameter"))
+		return
+	}
+
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		h.respondWithError(w, "Неверный формат ID", http.StatusBadRequest, err)
+		return
+	}
+
+	var input struct {
+		Status string `json:"status"`
+	}
+	decoder := json.NewDecoder(r.Body)
+	if err := decoder.Decode(&input); err != nil {
+		h.respondWithError(w, "Неверный формат данных", http.StatusBadRequest, err)
+		return
+	}
+	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
+		h.respondWithError(w, "Неверный формат данных", http.StatusBadRequest, errors.New("expected a single JSON object"))
+		return
+	}
+	switch input.Status {
+	case "new", "active", "done":
+	default:
+		h.respondWithError(w, "Недопустимый статус заявки", http.StatusBadRequest, fmt.Errorf("invalid lead status %q", input.Status))
+		return
+	}
+
+	err = h.Database.UpdateStatus(r.Context(), id, input.Status)
+	switch {
+	case errors.Is(err, database.ErrLeadNotFound):
+		h.respondWithError(w, "Заявка не найдена", http.StatusNotFound, err)
+		return
+	case err != nil:
+		h.respondWithError(w, "Не удалось обновить статус заявки", http.StatusInternalServerError, err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]string{"status": "success"})
 }
 
 func (h *Handlers) HandleDeleteLead(w http.ResponseWriter, r *http.Request) {

@@ -26,7 +26,7 @@ func NewServer(httpHandler *handler.Handlers) *Server {
 
 func setCORSHeaders(w http.ResponseWriter) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 }
 
@@ -95,6 +95,9 @@ func (s *Server) StartServer() error {
 	router.Path("/api/leads").Methods("POST", "OPTIONS").HandlerFunc(s.httpHandlers.HandleCreateLead)
 	router.Path("/api/leads").Methods("GET", "OPTIONS").Queries("id", "{id}").HandlerFunc(s.httpHandlers.HandleGetLead)
 	router.Path("/api/leads").Methods("GET", "OPTIONS").HandlerFunc(s.httpHandlers.HandleGetAllLeads)
+	router.Path("/api/leads").Methods("PATCH", "OPTIONS").Queries("id", "{id}").HandlerFunc(s.httpHandlers.HandlePatchLead)
+	// Отправляем запрос без id в обработчик, чтобы вернуть 400.
+	router.Path("/api/leads").Methods("PATCH").HandlerFunc(s.httpHandlers.HandlePatchLead)
 	router.Path("/api/leads").Methods("DELETE", "OPTIONS").Queries("id", "{id}").HandlerFunc(s.httpHandlers.HandleDeleteLead)
 
 	srv := &http.Server{
