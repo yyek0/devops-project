@@ -18,11 +18,6 @@ type TaskStorage interface {
 	DeleteTask(ctx context.Context, id int) error
 }
 
-type Storage interface {
-	LeadStorage
-	TaskStorage
-}
-
 func scanTask(row pgx.Row) (models.Task, error) {
 	var task models.Task
 	err := row.Scan(&task.ID, &task.LeadID, &task.Text, &task.DueAt, &task.Done, &task.CreatedAt)

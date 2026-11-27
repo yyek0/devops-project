@@ -25,6 +25,12 @@ type LeadStorage interface {
 	Delete(ctx context.Context, id int) error
 }
 
+type Storage interface {
+	LeadStorage
+	TaskStorage
+	UserStorage
+}
+
 type PostgresDB struct {
 	Pool *pgxpool.Pool
 }

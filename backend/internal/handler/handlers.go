@@ -24,6 +24,7 @@ type Handlers struct {
 	Logger      *zap.Logger
 	RelayURL    string
 	RelaySecret string
+	jwtSecret   []byte
 }
 
 type ErrorResponse struct {
@@ -53,12 +54,30 @@ func (h *Handlers) respondWithError(w http.ResponseWriter, userMsg string, statu
 	json.NewEncoder(w).Encode(response)
 }
 
-func NewHandler(db database.Storage, lg *zap.Logger, relayURL string, relaySecret string) *Handlers {
+func decodeJSONBody(r *http.Request, destination any) error {
+	decoder := json.NewDecoder(r.Body)
+	if err := decoder.Decode(destination); err != nil {
+		return err
+	}
+	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
+		return errors.New("expected a single JSON object")
+	}
+	return nil
+}
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(value)
+}
+
+func NewHandler(db database.Storage, lg *zap.Logger, relayURL, relaySecret, jwtSecret string) *Handlers {
 	return &Handlers{
 		Database:    db,
 		Logger:      lg,
 		RelayURL:    relayURL,
 		RelaySecret: relaySecret,
+		jwtSecret:   []byte(jwtSecret),
 	}
 }
 

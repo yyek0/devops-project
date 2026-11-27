@@ -1,9 +1,7 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -12,17 +10,6 @@ import (
 	"github.com/yyek0/domobeton-website/internal/database"
 	"github.com/yyek0/domobeton-website/internal/models"
 )
-
-func decodeTaskJSON(r *http.Request, destination any) error {
-	decoder := json.NewDecoder(r.Body)
-	if err := decoder.Decode(destination); err != nil {
-		return err
-	}
-	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
-		return errors.New("expected a single JSON object")
-	}
-	return nil
-}
 
 func taskQueryID(r *http.Request, key string) (int, error) {
 	id, err := strconv.ParseInt(r.URL.Query().Get(key), 10, 32)
@@ -41,19 +28,13 @@ func parseTaskDueAt(value string) (time.Time, error) {
 	return time.Time{}, errors.New("invalid ISO 8601 due_at")
 }
 
-func writeTaskJSON(w http.ResponseWriter, status int, value any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(value)
-}
-
 func (h *Handlers) HandleCreateTask(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		LeadID int32   `json:"lead_id"`
 		Text   string  `json:"text"`
 		DueAt  *string `json:"due_at"`
 	}
-	if err := decodeTaskJSON(r, &input); err != nil {
+	if err := decodeJSONBody(r, &input); err != nil {
 		h.respondWithError(w, "Неверный формат задачи", http.StatusBadRequest, err)
 		return
 	}
@@ -78,7 +59,7 @@ func (h *Handlers) HandleCreateTask(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		h.respondWithError(w, "Не удалось создать задачу", http.StatusInternalServerError, err)
 	default:
-		writeTaskJSON(w, http.StatusCreated, created)
+		writeJSON(w, http.StatusCreated, created)
 	}
 }
 
@@ -93,7 +74,7 @@ func (h *Handlers) HandleGetTasks(w http.ResponseWriter, r *http.Request) {
 		h.respondWithError(w, "Не удалось получить задачи", http.StatusInternalServerError, err)
 		return
 	}
-	writeTaskJSON(w, http.StatusOK, tasks)
+	writeJSON(w, http.StatusOK, tasks)
 }
 
 func (h *Handlers) HandlePatchTask(w http.ResponseWriter, r *http.Request) {
@@ -105,7 +86,7 @@ func (h *Handlers) HandlePatchTask(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Done *bool `json:"done"`
 	}
-	if err := decodeTaskJSON(r, &input); err != nil {
+	if err := decodeJSONBody(r, &input); err != nil {
 		h.respondWithError(w, "Неверный формат задачи", http.StatusBadRequest, err)
 		return
 	}
@@ -134,6 +115,6 @@ func (h *Handlers) respondTaskMutation(w http.ResponseWriter, err error, errorMe
 	case err != nil:
 		h.respondWithError(w, errorMessage, http.StatusInternalServerError, err)
 	default:
-		writeTaskJSON(w, http.StatusOK, map[string]string{"status": "success"})
+		writeJSON(w, http.StatusOK, map[string]string{"status": "success"})
 	}
 }

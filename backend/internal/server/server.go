@@ -103,6 +103,9 @@ func (s *Server) StartServer() error {
 	router.Path("/api/tasks").Methods("GET", "OPTIONS").HandlerFunc(s.httpHandlers.HandleGetTasks)
 	router.Path("/api/tasks").Methods("PATCH", "OPTIONS").HandlerFunc(s.httpHandlers.HandlePatchTask)
 	router.Path("/api/tasks").Methods("DELETE", "OPTIONS").HandlerFunc(s.httpHandlers.HandleDeleteTask)
+	router.Path("/api/auth/register").Methods("POST", "OPTIONS").HandlerFunc(s.httpHandlers.HandleRegister)
+	router.Path("/api/auth/login").Methods("POST", "OPTIONS").HandlerFunc(s.httpHandlers.HandleLogin)
+	router.Path("/api/users/me").Methods("GET", "OPTIONS").Handler(s.httpHandlers.AuthRequired()(http.HandlerFunc(s.httpHandlers.HandleMe)))
 
 	srv := &http.Server{
 		Addr:    os.Getenv("PORT"),
