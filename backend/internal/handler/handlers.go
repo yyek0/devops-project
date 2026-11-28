@@ -193,7 +193,15 @@ func (h *Handlers) HandleCreateLead(w http.ResponseWriter, r *http.Request) {
 var relayClient = &http.Client{Timeout: 10 * time.Second}
 
 func (h *Handlers) notifyLead(lead models.Lead, sourceLabel string) {
-	if h.RelayURL == "" {
+	var endpoint, secret string
+	switch {
+	case h.RelayURL != "":
+		endpoint = strings.TrimRight(h.RelayURL, "/") + "/notify"
+		secret = h.RelaySecret
+	case sourceLabel != "":
+		// The website sends its own notifications through this same relay route.
+		endpoint = "https://domobeton.ru/relay/notify"
+	default:
 		return
 	}
 	go func() {
@@ -215,18 +223,20 @@ func (h *Handlers) notifyLead(lead models.Lead, sourceLabel string) {
 			lead.ID, html.EscapeString(phone), projectLine, sourceLine, html.EscapeString(lead.Name), createdAt,
 		)
 		body, _ := json.Marshal(map[string]string{"message": message})
-		h.sendLeadNotification(lead.ID, body)
+		h.sendLeadNotification(endpoint, secret, lead.ID, body)
 	}()
 }
 
-func (h *Handlers) sendLeadNotification(leadID int, body []byte) {
-	req, err := http.NewRequest(http.MethodPost, h.RelayURL+"/notify", bytes.NewReader(body))
+func (h *Handlers) sendLeadNotification(endpoint, secret string, leadID int, body []byte) {
+	req, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
 		h.Logger.Warn("relay: не удалось создать запрос", zap.Int("lead_id", leadID), zap.Error(err))
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Relay-Secret", h.RelaySecret)
+	if secret != "" {
+		req.Header.Set("X-Relay-Secret", secret)
+	}
 	resp, err := relayClient.Do(req)
 	if err != nil {
 		h.Logger.Warn("relay: не удалось отправить запрос", zap.Int("lead_id", leadID), zap.Error(err))
