@@ -21,8 +21,7 @@ func insertLeadEvent(ctx context.Context, tx pgx.Tx, id int, actor models.LeadAc
 func (db *PostgresDB) CreateManualLead(ctx context.Context, lead models.Lead, actor models.LeadActor) (models.Lead, error) {
 	err := pgx.BeginFunc(ctx, db.Pool, func(tx pgx.Tx) error {
 		var err error
-		lead, err = scanLead(tx.QueryRow(ctx, insertLead+leadColumns,
-			lead.Name, lead.Phone, lead.CreatedAt, lead.Project, lead.Source))
+		lead, err = insertLead(ctx, tx, lead)
 		if err != nil {
 			return err
 		}

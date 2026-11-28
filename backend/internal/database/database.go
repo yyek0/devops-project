@@ -22,6 +22,7 @@ type LeadStorage interface {
 	Create(ctx context.Context, lead models.Lead) (int, error)
 	CreateManualLead(ctx context.Context, lead models.Lead, actor models.LeadActor) (models.Lead, error)
 	GetAll(ctx context.Context, query models.LeadQuery) ([]models.Lead, error)
+	GetAnalytics(ctx context.Context, firstDay time.Time, days int) (models.Analytics, error)
 	GetLeadOverview(ctx context.Context, completedOnly bool, dayStart, dayEnd time.Time) (models.LeadOverview, error)
 	FindLeadsByPhone(ctx context.Context, phone string) ([]models.LeadPhoneMatch, error)
 	Get(ctx context.Context, id int) (models.Lead, error)
@@ -83,26 +84,33 @@ func (db *PostgresDB) Ping(ctx context.Context) error {
 	return nil
 }
 
-const insertLead = `
-	INSERT INTO leads (name, phone, created_at, project, source, status)
-	VALUES ($1, $2, $3, NULLIF($4, ''), $5, 'new') RETURNING
-`
-
-func (db *PostgresDB) Create(ctx context.Context, lead models.Lead) (int, error) {
-	var id int
-	err := db.Pool.QueryRow(ctx, insertLead+` id`, lead.Name, lead.Phone, lead.CreatedAt, lead.Project, lead.Source).Scan(&id)
-	if err != nil {
-		return 0, err
-	}
-
-	return id, nil
+// Both website submissions and manual creation return the stored lead.
+func insertLead(ctx context.Context, conn interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}, lead models.Lead) (models.Lead, error) {
+	return scanLead(conn.QueryRow(ctx, `
+        INSERT INTO leads (name, phone, created_at, project, source, status,
+            utm_source, utm_medium, utm_campaign, utm_content, utm_term, yclid, referrer, landing_page)
+        VALUES ($1, $2, $3, NULLIF($4, ''), $5, 'new', NULLIF($6, ''), NULLIF($7, ''),
+            NULLIF($8, ''), NULLIF($9, ''), NULLIF($10, ''), NULLIF($11, ''), NULLIF($12, ''), NULLIF($13, ''))
+        RETURNING `+leadColumns, lead.Name, lead.Phone, lead.CreatedAt, lead.Project, lead.Source,
+		lead.UTMSource, lead.UTMMedium, lead.UTMCampaign, lead.UTMContent, lead.UTMTerm, lead.YCLID, lead.Referrer, lead.LandingPage))
 }
 
-const leadColumns = `id, name, phone, created_at, COALESCE(project, ''), status, source, pinned`
+func (db *PostgresDB) Create(ctx context.Context, lead models.Lead) (int, error) {
+	saved, err := insertLead(ctx, db.Pool, lead)
+	return saved.ID, err
+}
+
+const leadColumns = `id, name, phone, created_at, COALESCE(project, ''), status, source, pinned,
+    COALESCE(utm_source, ''), COALESCE(utm_medium, ''), COALESCE(utm_campaign, ''), COALESCE(utm_content, ''),
+    COALESCE(utm_term, ''), COALESCE(yclid, ''), COALESCE(referrer, ''), COALESCE(landing_page, '')`
 
 func scanLead(row pgx.Row) (models.Lead, error) {
 	var lead models.Lead
-	err := row.Scan(&lead.ID, &lead.Name, &lead.Phone, &lead.CreatedAt, &lead.Project, &lead.Status, &lead.Source, &lead.Pinned)
+	err := row.Scan(&lead.ID, &lead.Name, &lead.Phone, &lead.CreatedAt, &lead.Project, &lead.Status,
+		&lead.Source, &lead.Pinned, &lead.UTMSource, &lead.UTMMedium, &lead.UTMCampaign,
+		&lead.UTMContent, &lead.UTMTerm, &lead.YCLID, &lead.Referrer, &lead.LandingPage)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return models.Lead{}, ErrLeadNotFound
 	}

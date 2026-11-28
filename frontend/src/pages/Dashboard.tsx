@@ -34,7 +34,22 @@ const manualSources = {
   phone: 'Звонок', whatsapp: 'WhatsApp', office: 'Офис', avito: 'Авито', vk: 'VK', other: 'Другое',
 } as const;
 
-const sourceLabels: Record<string, string> = { site: 'Сайт', ...manualSources };
+const sourceLabels: Record<string, string> = {
+  site: 'Сайт', yandex_ads: 'Яндекс Директ', ads: 'Реклама', ...manualSources,
+};
+
+const attributionLabels = {
+  utm_source: 'Источник (utm_source)',
+  utm_medium: 'Канал (utm_medium)',
+  utm_campaign: 'Кампания (utm_campaign)',
+  utm_content: 'Объявление (utm_content)',
+  utm_term: 'Ключевая фраза (utm_term)',
+  yclid: 'Клик Яндекс Директа (yclid)',
+  referrer: 'Страница перехода',
+  landing_page: 'Страница входа',
+};
+
+type AttributionField = keyof typeof attributionLabels;
 
 function sourceLabel(source?: string) {
   if (!source) return 'Сайт';
@@ -77,7 +92,7 @@ interface UserInvite {
   expires_at: string;
 }
 
-interface Lead {
+interface Lead extends Partial<Record<AttributionField, string>> {
   id: number;
   name: string;
   phone: string;
@@ -331,6 +346,17 @@ function LeadDetails({ lead, token, canManage, canDelete, onUpdated, onDeleted }
         <div><dt>Источник</dt><dd>{sourceLabel(lead.source)}</dd></div>
         <div><dt>Статус</dt><dd><StatusBadge status={lead.status} /></dd></div>
       </dl>
+
+      {Object.keys(attributionLabels).some((key) => lead[key as AttributionField]) && (
+        <section className="dashboard-lead-attribution" aria-label="Рекламные метки">
+          <h3>Рекламные метки</h3>
+          <dl className="dashboard-fields">
+            {(Object.keys(attributionLabels) as AttributionField[]).map((key) => lead[key] && (
+              <div key={key}><dt>{attributionLabels[key]}</dt><dd>{lead[key]}</dd></div>
+            ))}
+          </dl>
+        </section>
+      )}
 
       {draft && (
         <form className="dashboard-card-form" onSubmit={saveEdit}>
@@ -1362,10 +1388,145 @@ function AIAdminPanel({ token }: { token: string }) {
   );
 }
 
+const analyticsPeriods = [7, 30, 90] as const;
+type AnalyticsPeriod = typeof analyticsPeriods[number];
+
+interface AnalyticsReport {
+  daily: { day: string; count: number }[];
+  sources: { source: string; count: number }[];
+  campaigns: { campaign: string | null; count: number; contracts: number }[];
+  funnel: { status: LeadStatus; count: number; reached: number; conversion: number | null }[];
+}
+
+const analyticsDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const analyticsPercent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 1 });
+
+function DailyLeadsChart({ daily }: { daily: AnalyticsReport['daily'] }) {
+  const max = Math.max(1, ...daily.map(({ count }) => count));
+  const top = Math.ceil(max / 4) * 4;
+  const ticks = [top, top * 0.75, top * 0.5, top * 0.25, 0];
+  const labels = [daily[0], daily[Math.floor(daily.length / 2)], daily.at(-1)!];
+
+  return (
+    <>
+      <div className="dashboard-analytics-chart" aria-hidden="true">
+        <div className="dashboard-analytics-axis">{ticks.map((tick) => <span key={tick}>{tick}</span>)}</div>
+        <svg viewBox={`0 0 ${daily.length * 10} 100`} preserveAspectRatio="none">
+          {ticks.map((tick) => (
+            <line key={tick} x1="0" x2="100%" y1={100 - 100 * tick / top} y2={100 - 100 * tick / top} />
+          ))}
+          {daily.map(({ day, count }, index) => (
+            <rect key={day} x={index * 10 + 1} y={100 - 100 * count / top} width="8" height={100 * count / top}>
+              <title>{analyticsDate.format(new Date(day))} — {count}</title>
+            </rect>
+          ))}
+        </svg>
+        <div className="dashboard-analytics-dates">{labels.map(({ day }) => (
+          <span key={day}>{analyticsDate.format(new Date(day))}</span>
+        ))}</div>
+      </div>
+      <details className="dashboard-analytics-data">
+        <summary>Данные по дням</summary>
+        <dl>{daily.map(({ day, count }) => (
+          <div key={day}><dt><time dateTime={day}>{analyticsDate.format(new Date(day))}</time></dt><dd>{count}</dd></div>
+        ))}</dl>
+      </details>
+    </>
+  );
+}
+
+function AnalyticsPanel({ token }: { token: string }) {
+  const [period, setPeriod] = useState<AnalyticsPeriod>(30);
+  const [result, setResult] = useState<{ period: AnalyticsPeriod; report: AnalyticsReport | null }>();
+  const report = result?.period === period ? result.report : undefined;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void requestDashboard<AnalyticsReport>('/api/analytics?days=' + period, token, { signal })
+      .then((report) => { if (!signal.aborted) setResult({ period, report }); })
+      .catch(() => { if (!signal.aborted) setResult({ period, report: null }); });
+    return () => controller.abort();
+  }, [period, token]);
+
+  const total = report?.daily.reduce((sum, day) => sum + day.count, 0) ?? 0;
+
+  return (
+    <>
+      <section className="dashboard-panel" aria-labelledby="dashboard-analytics-daily">
+        <div className="dashboard-panel-header dashboard-analytics-header">
+          <h2 id="dashboard-analytics-daily">Заявки по дням</h2>
+          <div className="dashboard-section-tabs" role="group" aria-label="Период">
+            {analyticsPeriods.map((days) => (
+              <button key={days} type="button" className="dashboard-button" aria-pressed={period === days}
+                onClick={() => { if (days !== period) { setResult(undefined); setPeriod(days); } }}>
+                {days} дней
+              </button>
+            ))}
+          </div>
+        </div>
+        {report === undefined && <p className="dashboard-panel-message" role="status">Загружаем аналитику…</p>}
+        {report === null && <p className="dashboard-panel-message dashboard-error" role="alert">Не удалось получить аналитику.</p>}
+        {report && <DailyLeadsChart daily={report.daily} />}
+      </section>
+      {report && (
+        <>
+          <div className="dashboard-analytics-columns">
+            <section className="dashboard-panel" aria-labelledby="dashboard-analytics-sources">
+              <div className="dashboard-panel-header"><h2 id="dashboard-analytics-sources">Источники</h2></div>
+              {total === 0 ? <p className="dashboard-panel-message">За этот период заявок нет.</p> : (
+                <ul className="dashboard-analytics-sources">
+                  {report.sources.map(({ source, count }) => (
+                    <li key={source}>
+                      <span>{sourceLabel(source)}</span><strong>{count}</strong>
+                      <progress value={count} max={total} aria-label={sourceLabel(source) + ', доля заявок'} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section className="dashboard-panel" aria-labelledby="dashboard-analytics-campaigns">
+              <div className="dashboard-panel-header"><h2 id="dashboard-analytics-campaigns">Кампании</h2></div>
+              {report.campaigns.length === 0 ? <p className="dashboard-panel-message">За этот период заявок нет.</p> : (
+                <table className="dashboard-analytics-table" aria-labelledby="dashboard-analytics-campaigns">
+                  <thead><tr><th>Кампания</th><th>Заявки</th><th>Дошли до договора</th></tr></thead>
+                  <tbody>{report.campaigns.map(({ campaign, count, contracts }) => (
+                    <tr key={campaign === null ? 'missing' : 'campaign:' + campaign}>
+                      <th scope="row">{campaign ?? 'Без метки'}</th><td>{count}</td><td>{contracts}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              )}
+            </section>
+          </div>
+          <section className="dashboard-panel" aria-labelledby="dashboard-analytics-funnel">
+            <div className="dashboard-panel-header"><h2 id="dashboard-analytics-funnel">Воронка</h2></div>
+            <p className="dashboard-panel-message">
+              Переход — доля заявок предыдущего этапа, дошедших до следующего. Откаты не уменьшают число дошедших.
+            </p>
+            <ol className="dashboard-analytics-funnel">
+              {report.funnel.map(({ status, count, reached, conversion }) => (
+                <li key={status} data-status={status}>
+                  <StatusBadge status={status} />
+                  <dl>
+                    <div><dt>Сейчас на этапе</dt><dd>{count}</dd></div>
+                    <div><dt>Дошли до этапа</dt><dd>{reached}</dd></div>
+                    {status !== 'new' && <div><dt>Переход</dt><dd>{conversion === null ? '—' : analyticsPercent.format(conversion / 100)}</dd></div>}
+                  </dl>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </>
+      )}
+    </>
+  );
+}
+
 export default function Dashboard() {
   const [user, setUser] = useState<DashboardUser | null>(null);
   const [error, setError] = useState(false);
-  const [section, setSection] = useState<'leads' | 'users' | 'ai'>('leads');
+  const [section, setSection] = useState<'leads' | 'users' | 'ai' | 'analytics'>('leads');
   const token = window.localStorage.getItem('token');
 
   useEffect(() => {
@@ -1393,7 +1554,8 @@ export default function Dashboard() {
 
   const canManage = user?.role === 'admin' || user?.role === 'manager';
   const canView = canManage || user?.role === 'accountant';
-  const visibleSection = user?.role === 'admin' ? section : 'leads';
+  const isAdmin = user?.role === 'admin';
+  const visibleSection = isAdmin || (canManage && section === 'analytics') ? section : 'leads';
 
   return (
     <div className="dashboard">
@@ -1418,17 +1580,23 @@ export default function Dashboard() {
         </div>
       </header>
       <main className="dashboard-container dashboard-content">
-        {user?.role === 'admin' && (
+        {canManage && (
           <nav className="dashboard-section-tabs" aria-label="Разделы дашборда">
             <button className="dashboard-button" type="button" aria-pressed={visibleSection === 'leads'} onClick={() => setSection('leads')}>Заявки</button>
-            <button className="dashboard-button" type="button" aria-pressed={visibleSection === 'users'} onClick={() => setSection('users')}>Пользователи</button>
-            <button className="dashboard-button" type="button" aria-pressed={visibleSection === 'ai'} onClick={() => setSection('ai')}>Нейросети</button>
+            <button className="dashboard-button" type="button" aria-pressed={visibleSection === 'analytics'} onClick={() => setSection('analytics')}>Аналитика</button>
+            {isAdmin && (
+              <>
+                <button className="dashboard-button" type="button" aria-pressed={visibleSection === 'users'} onClick={() => setSection('users')}>Пользователи</button>
+                <button className="dashboard-button" type="button" aria-pressed={visibleSection === 'ai'} onClick={() => setSection('ai')}>Нейросети</button>
+              </>
+            )}
           </nav>
         )}
         {!user && !error && <p className="dashboard-message" role="status">Загружаем профиль…</p>}
         {error && <p className="dashboard-message dashboard-error" role="alert">Не удалось загрузить профиль.</p>}
         {user && token && canView && visibleSection === 'users' && <UsersPanel token={token} currentUserId={user.id} onCurrentUserChanged={setUser} />}
         {user && token && canView && visibleSection === 'ai' && <AIAdminPanel token={token} />}
+        {token && canManage && visibleSection === 'analytics' && <AnalyticsPanel token={token} />}
         {user && token && canView && visibleSection === 'leads' && <DashboardOverview token={token} canManage={canManage} canDelete={user.role === 'admin'} />}
         {user?.role === 'referral' && <p className="dashboard-message">Личный кабинет партнёра — скоро</p>}
         {user && !canView && user.role !== 'referral' && (

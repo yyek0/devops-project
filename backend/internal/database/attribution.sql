@@ -1,0 +1,14 @@
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+
+ALTER TABLE leads
+    ADD COLUMN IF NOT EXISTS utm_source TEXT,
+    ADD COLUMN IF NOT EXISTS utm_medium TEXT,
+    ADD COLUMN IF NOT EXISTS utm_campaign TEXT,
+    ADD COLUMN IF NOT EXISTS utm_content TEXT,
+    ADD COLUMN IF NOT EXISTS utm_term TEXT,
+    ADD COLUMN IF NOT EXISTS yclid TEXT,
+    ADD COLUMN IF NOT EXISTS referrer TEXT,
+    ADD COLUMN IF NOT EXISTS landing_page TEXT;
+
+COMMIT;

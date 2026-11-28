@@ -96,6 +96,7 @@ func (s *Server) StartServer() error {
 	deleteLeads := s.httpHandlers.AuthRequiredWithServiceKey("admin")
 	adminOnly := s.httpHandlers.AuthRequired("admin")
 
+	router.Path("/api/analytics").Methods("GET", "OPTIONS").Handler(manageLeadsWithJWT(http.HandlerFunc(s.httpHandlers.HandleAnalytics)))
 	router.Path("/api/health").Methods("GET", "OPTIONS").HandlerFunc(s.httpHandlers.HandleCheckHealth)
 	router.Path("/api/leads").Methods("POST", "OPTIONS").HandlerFunc(s.httpHandlers.HandleCreateLead)
 	router.Path("/api/leads").Methods("GET", "OPTIONS").Queries("id", "{id}").Handler(readLeadsAndTasks(http.HandlerFunc(s.httpHandlers.HandleGetLead)))

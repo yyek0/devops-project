@@ -6,7 +6,19 @@ import (
 	"unicode/utf8"
 )
 
+type LeadAttribution struct {
+	UTMSource   string `json:"utm_source,omitempty"`
+	UTMMedium   string `json:"utm_medium,omitempty"`
+	UTMCampaign string `json:"utm_campaign,omitempty"`
+	UTMContent  string `json:"utm_content,omitempty"`
+	UTMTerm     string `json:"utm_term,omitempty"`
+	YCLID       string `json:"yclid,omitempty"`
+	Referrer    string `json:"referrer,omitempty"`
+	LandingPage string `json:"landing_page,omitempty"`
+}
+
 type Lead struct {
+	LeadAttribution
 	ID        int       `json:"id"`
 	Name      string    `json:"name"`
 	Phone     string    `json:"phone"`

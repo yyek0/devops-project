@@ -119,15 +119,31 @@ func (h *Handlers) HandleCreateLead(w http.ResponseWriter, r *http.Request) {
 	if len(projectRunes) > maxLeadProjectLength {
 		lead.Project = strings.TrimSpace(string(projectRunes[:maxLeadProjectLength]))
 	}
+	for _, field := range []*string{&lead.UTMSource, &lead.UTMMedium, &lead.UTMCampaign, &lead.UTMContent,
+		&lead.UTMTerm, &lead.YCLID, &lead.Referrer, &lead.LandingPage} {
+		cleaned := strings.TrimSpace(strings.ReplaceAll(*field, "\x00", ""))
+		chars := []rune(cleaned)
+		if len(chars) > 255 {
+			cleaned = string(chars[:255])
+		}
+		*field = cleaned
+	}
 	lead.Source = strings.TrimSpace(lead.Source)
 	if lead.Source == "" {
-		lead.Source = "site"
+		switch {
+		case lead.YCLID != "" || strings.EqualFold(lead.UTMSource, "yandex"):
+			lead.Source = "yandex_ads"
+		case lead.UTMSource != "":
+			lead.Source = "ads"
+		default:
+			lead.Source = "site"
+		}
 	}
 	if utf8.RuneCountInString(lead.Source) > 50 {
 		h.respondWithError(w, "Источник заявки должен содержать не более 50 символов", http.StatusBadRequest, errors.New("lead source exceeds 50 characters"))
 		return
 	}
-	lead.CreatedAt = time.Now()
+	lead.CreatedAt = time.Now().UTC()
 
 	id, err := h.Database.Create(r.Context(), lead)
 	if err != nil {

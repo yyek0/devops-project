@@ -1,11 +1,12 @@
 import type { ILead } from '../types';
+import { getAttribution } from '../utils/utm';
 
 export const submitLead = async (leadData: ILead) => {
   try {
     const response = await fetch(`/api/leads`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(leadData),
+      body: JSON.stringify({ ...getAttribution(), ...leadData }),
     });
 
     if (!response.ok) {
