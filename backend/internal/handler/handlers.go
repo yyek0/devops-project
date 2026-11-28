@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -25,6 +26,7 @@ type Handlers struct {
 	RelayURL    string
 	RelaySecret string
 	jwtSecret   []byte
+	serviceKey  []byte
 }
 
 type ErrorResponse struct {
@@ -78,6 +80,7 @@ func NewHandler(db database.Storage, lg *zap.Logger, relayURL, relaySecret, jwtS
 		RelayURL:    relayURL,
 		RelaySecret: relaySecret,
 		jwtSecret:   []byte(jwtSecret),
+		serviceKey:  []byte(os.Getenv("SERVICE_KEY")),
 	}
 }
 
@@ -231,6 +234,9 @@ func (h *Handlers) HandleGetAllLeads(w http.ResponseWriter, r *http.Request) {
 		h.respondWithError(w, "Не удалось получить все заявки", http.StatusInternalServerError, err)
 		return
 	}
+	if authenticatedIdentity(r).role == "accountant" {
+		leads = slices.DeleteFunc(leads, func(lead models.Lead) bool { return lead.Status != "done" })
+	}
 
 	h.Logger.Info("Успешно получены все заявки", zap.Int("count", len(leads)))
 
@@ -257,6 +263,10 @@ func (h *Handlers) HandleGetLead(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		h.respondWithError(w, "Заявка не найдена", http.StatusNotFound, err)
+		return
+	}
+	if authenticatedIdentity(r).role == "accountant" && lead.Status != "done" {
+		h.respondWithError(w, "Заявка не найдена", http.StatusNotFound, database.ErrLeadNotFound)
 		return
 	}
 

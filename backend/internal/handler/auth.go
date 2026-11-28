@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"net/http"
 	"slices"
@@ -21,7 +22,17 @@ type authClaims struct {
 	jwt.RegisteredClaims
 }
 
-type authUserIDKey struct{}
+type authIdentityKey struct{}
+
+type authIdentity struct {
+	userID int
+	role   string
+}
+
+func authenticatedIdentity(r *http.Request) authIdentity {
+	identity, _ := r.Context().Value(authIdentityKey{}).(authIdentity)
+	return identity
+}
 
 func (h *Handlers) HandleRegister(w http.ResponseWriter, r *http.Request) {
 	var input struct {
@@ -113,40 +124,64 @@ func (h *Handlers) HandleLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) AuthRequired(roles ...string) func(http.Handler) http.Handler {
+	return h.authRequired(false, roles)
+}
+
+func (h *Handlers) AuthRequiredWithServiceKey(roles ...string) func(http.Handler) http.Handler {
+	return h.authRequired(true, roles)
+}
+
+func (h *Handlers) authRequired(allowServiceKey bool, roles []string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if len(h.jwtSecret) < 32 {
-				h.respondWithError(w, "Авторизация временно недоступна", http.StatusServiceUnavailable, errors.New("JWT_SECRET is missing or too short"))
-				return
+			w.Header().Set("Cache-Control", "no-store")
+			var identity authIdentity
+			if allowServiceKey && len(h.serviceKey) > 0 &&
+				subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Service-Key")), h.serviceKey) == 1 {
+				identity.role = "admin"
+			} else {
+				claims, ok := h.authenticateBearer(w, r)
+				if !ok {
+					return
+				}
+				identity = authIdentity{userID: claims.UserID, role: claims.Role}
 			}
-			parts := strings.Fields(r.Header.Get("Authorization"))
-			if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-				w.Header().Set("WWW-Authenticate", "Bearer")
-				h.respondWithError(w, "Требуется авторизация", http.StatusUnauthorized, errors.New("missing bearer token"))
-				return
-			}
-			var claims authClaims
-			token, err := jwt.ParseWithClaims(parts[1], &claims, func(_ *jwt.Token) (any, error) {
-				return h.jwtSecret, nil
-			}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
-			if err != nil || !token.Valid || claims.UserID <= 0 || claims.Role == "" {
-				w.Header().Set("WWW-Authenticate", "Bearer")
-				h.respondWithError(w, "Токен недействителен или истёк", http.StatusUnauthorized, errors.New("invalid bearer token"))
-				return
-			}
-			if len(roles) > 0 && !slices.Contains(roles, claims.Role) {
+			if len(roles) > 0 && !slices.Contains(roles, identity.role) {
 				h.respondWithError(w, "Недостаточно прав", http.StatusForbidden, errors.New("role is not allowed"))
 				return
 			}
-			ctx := context.WithValue(r.Context(), authUserIDKey{}, claims.UserID)
+			ctx := context.WithValue(r.Context(), authIdentityKey{}, identity)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
 }
 
+func (h *Handlers) authenticateBearer(w http.ResponseWriter, r *http.Request) (authClaims, bool) {
+	var claims authClaims
+	if len(h.jwtSecret) < 32 {
+		h.respondWithError(w, "Авторизация временно недоступна", http.StatusServiceUnavailable, errors.New("JWT_SECRET is missing or too short"))
+		return claims, false
+	}
+	parts := strings.Fields(r.Header.Get("Authorization"))
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		h.respondWithError(w, "Требуется авторизация", http.StatusUnauthorized, errors.New("missing bearer token"))
+		return claims, false
+	}
+	token, err := jwt.ParseWithClaims(parts[1], &claims, func(_ *jwt.Token) (any, error) {
+		return h.jwtSecret, nil
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
+	if err != nil || !token.Valid || claims.UserID <= 0 || claims.Role == "" {
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		h.respondWithError(w, "Токен недействителен или истёк", http.StatusUnauthorized, errors.New("invalid bearer token"))
+		return claims, false
+	}
+	return claims, true
+}
+
 func (h *Handlers) HandleMe(w http.ResponseWriter, r *http.Request) {
-	id, ok := r.Context().Value(authUserIDKey{}).(int)
-	if !ok {
+	id := authenticatedIdentity(r).userID
+	if id <= 0 {
 		h.respondWithError(w, "Требуется авторизация", http.StatusUnauthorized, errors.New("missing authenticated user"))
 		return
 	}

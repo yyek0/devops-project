@@ -93,7 +93,7 @@ async function requestDashboard<T>(path: string, token: string, options: Request
   headers.set('Authorization', 'Bearer ' + token);
   const response = await fetch(path, { ...options, headers });
 
-  if (response.status === 401 && !options.signal?.aborted) {
+  if (response.status === 401 && !options.signal?.aborted && window.localStorage.getItem('token') === token) {
     leaveDashboard();
   }
   if (!response.ok) {
