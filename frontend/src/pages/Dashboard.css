@@ -14,7 +14,8 @@
 }
 
 .dashboard button,
-.dashboard input {
+.dashboard input,
+.dashboard textarea {
   font: inherit;
 }
 
@@ -364,6 +365,99 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 16px;
+}
+
+.dashboard-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.dashboard-lead-contact > .dashboard-pin-label {
+  justify-self: start;
+  padding: 2px 6px;
+  border: 1px solid var(--dashboard-border);
+  border-radius: 4px;
+  color: var(--emerald-color);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.dashboard-card-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.dashboard-card-form label {
+  display: grid;
+  gap: 4px;
+  color: var(--dashboard-muted);
+  font-size: 0.875rem;
+}
+
+.dashboard-card-form input,
+.dashboard-card-form textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--dashboard-border);
+  border-radius: 6px;
+  background: var(--surface-color);
+  color: var(--primary-color);
+}
+
+.dashboard-card-form textarea { resize: vertical; }
+.dashboard-card-form .dashboard-card-actions { grid-column: 1 / -1; margin-top: 0; }
+.dashboard-comment-form { grid-template-columns: minmax(0, 1fr); }
+.dashboard-comment-form button { justify-self: start; }
+
+.dashboard-button-danger {
+  color: #a41414;
+}
+
+.dashboard-delete-dialog {
+  width: min(calc(100% - 32px), 420px);
+  padding: 20px;
+  border: 1px solid var(--dashboard-border);
+  border-radius: 8px;
+  background: var(--surface-color);
+  color: var(--primary-color);
+}
+
+.dashboard-delete-dialog::backdrop { background: rgb(0 0 0 / 30%); }
+
+.dashboard-activity-list {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-activity-list li {
+  padding: 8px 10px;
+  border: 1px solid var(--dashboard-border);
+  border-radius: 6px;
+  background: var(--surface-color);
+  overflow-wrap: anywhere;
+}
+
+.dashboard-activity-list p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+}
+
+.dashboard-history {
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--dashboard-border);
+}
+
+.dashboard-history summary {
+  font-weight: 650;
+  cursor: pointer;
 }
 
 .dashboard .dashboard-detail-heading {

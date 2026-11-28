@@ -15,7 +15,7 @@ type TaskStorage interface {
 	CreateTask(ctx context.Context, task models.Task) (models.Task, error)
 	GetTasks(ctx context.Context, leadID int) ([]models.Task, error)
 	UpdateTaskDone(ctx context.Context, id int, done bool) error
-	DeleteTask(ctx context.Context, id int) error
+	DeleteTask(ctx context.Context, id int, actor models.LeadActor) error
 }
 
 func scanTask(row pgx.Row) (models.Task, error) {
@@ -70,13 +70,26 @@ func (db *PostgresDB) UpdateTaskDone(ctx context.Context, id int, done bool) err
 	return nil
 }
 
-func (db *PostgresDB) DeleteTask(ctx context.Context, id int) error {
-	result, err := db.Pool.Exec(ctx, `DELETE FROM tasks WHERE id = $1`, id)
-	if err != nil {
-		return err
-	}
-	if result.RowsAffected() == 0 {
-		return ErrTaskNotFound
-	}
-	return nil
+func (db *PostgresDB) DeleteTask(ctx context.Context, id int, actor models.LeadActor) error {
+	return pgx.BeginFunc(ctx, db.Pool, func(tx pgx.Tx) error {
+		// Lock the lead first, in the same order as a cascading lead deletion.
+		var parentID int
+		err := tx.QueryRow(ctx, `
+			SELECT l.id FROM leads l JOIN tasks t ON t.lead_id = l.id
+			WHERE t.id = $1 FOR KEY SHARE OF l
+		`, id).Scan(&parentID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		var leadID *int
+		var text string
+		err = tx.QueryRow(ctx, `DELETE FROM tasks WHERE id = $1 RETURNING lead_id, text`, id).Scan(&leadID, &text)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrTaskNotFound
+		}
+		if err != nil || leadID == nil {
+			return err
+		}
+		return insertLeadEvent(ctx, tx, *leadID, actor, "task_deleted", &text, nil)
+	})
 }

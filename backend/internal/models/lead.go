@@ -13,6 +13,7 @@ type Lead struct {
 	Project   string    `json:"project,omitempty"`
 	Status    string    `json:"status"`
 	Source    string    `json:"source"`
+	Pinned    bool      `json:"pinned"`
 	CreatedAt time.Time `json:"time"`
 }
 
@@ -33,9 +34,14 @@ func (l *Lead) Validate() error {
 	if l.Name == "" || l.Phone == "" {
 		return ErrEmptyField
 	}
+	if err := ValidateLeadName(l.Name); err != nil {
+		return err
+	}
+	return ValidateLeadPhone(l.Phone)
+}
 
-	nameLength := utf8.RuneCountInString(l.Name)
-
+func ValidateLeadName(name string) error {
+	nameLength := utf8.RuneCountInString(name)
 	if nameLength < 2 {
 		return ErrTooShortUserName
 	}
@@ -44,11 +50,14 @@ func (l *Lead) Validate() error {
 		return ErrTooLongUserName
 	}
 
-	if !nameRegex.MatchString(l.Name) {
+	if !nameRegex.MatchString(name) {
 		return ErrInvalidName
 	}
+	return nil
+}
 
-	if !phoneRegex.MatchString(l.Phone) {
+func ValidateLeadPhone(phone string) error {
+	if !phoneRegex.MatchString(phone) {
 		return ErrInvalidPhone
 	}
 

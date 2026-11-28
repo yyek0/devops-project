@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import './Dashboard.css';
 
 const statusLabels = {
@@ -58,6 +58,7 @@ interface Lead {
   project?: string;
   source?: string;
   status: string;
+  pinned: boolean;
   created_at?: string;
   time?: string;
 }
@@ -70,6 +71,35 @@ interface LeadTask {
 }
 
 type TasksByLead = Record<number, LeadTask[] | null | undefined>;
+
+type LeadDraft = { name: string; phone: string; project: string };
+type LeadPatch = Partial<LeadDraft & { status: LeadStatus; pinned: boolean }>;
+
+interface LeadComment {
+  id: number;
+  author: string;
+  text: string;
+  created_at: string;
+}
+
+interface LeadEvent {
+  id: number;
+  actor_name: string;
+  action: string;
+  old_value: string | null;
+  new_value: string | null;
+  created_at: string;
+}
+
+const eventLabels: Record<string, string> = {
+  name_changed: 'Изменено имя',
+  phone_changed: 'Изменён телефон',
+  project_changed: 'Изменён проект',
+  status_changed: 'Изменён статус',
+  pinned_changed: 'Изменено закрепление',
+  comment_added: 'Добавлен комментарий',
+  task_deleted: 'Удалена задача',
+};
 
 function isLeadStatus(status: string): status is LeadStatus {
   return Object.hasOwn(statusLabels, status);
@@ -97,7 +127,8 @@ async function requestDashboard<T>(path: string, token: string, options: Request
     leaveDashboard();
   }
   if (!response.ok) {
-    throw new Error('Dashboard request failed');
+    const body = await response.json().catch(() => null) as { message?: unknown } | null;
+    throw new Error(typeof body?.message === 'string' ? body.message : 'Не удалось выполнить запрос.');
   }
   return response.json();
 }
@@ -108,31 +139,173 @@ function StatusBadge({ status }: { status: string }) {
     : <span className="dashboard-badge" data-status="new">Неизвестен</span>;
 }
 
-function LeadDetails({ lead, canManage, tasks, changing, error, onChange }: {
+function eventValue(action: string, value: string | null) {
+  if (!value) return '—';
+  if (action === 'status_changed' && isLeadStatus(value)) return statusLabels[value];
+  if (action === 'pinned_changed') return value === 'true' ? 'Закреплена' : 'Не закреплена';
+  return value;
+}
+
+function LeadDetails({ lead, token, canManage, canDelete, tasks, onUpdated, onDeleted }: {
   lead: Lead;
+  token: string;
   canManage: boolean;
+  canDelete: boolean;
   tasks: LeadTask[] | null | undefined;
-  changing: boolean;
-  error: boolean;
-  onChange: (status: LeadStatus) => void;
+  onUpdated: (lead: Lead) => void;
+  onDeleted: (id: number) => void;
 }) {
+  const [draft, setDraft] = useState<LeadDraft | null>(null);
+  const [comments, setComments] = useState<LeadComment[] | null>();
+  const [commentText, setCommentText] = useState('');
+  const [commentError, setCommentError] = useState('');
+  const [commentsVersion, setCommentsVersion] = useState(0);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [history, setHistory] = useState<LeadEvent[] | null>();
+  const [activityVersion, setActivityVersion] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const confirmDelete = useRef<HTMLDialogElement>(null);
+  const leadId = lead.id;
   const available = isLeadStatus(lead.status) ? transitions[lead.status] : [];
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void requestDashboard<LeadComment[]>('/api/leads/comments?lead_id=' + leadId, token, { signal })
+      .then((items) => { if (!signal.aborted) setComments(items); })
+      .catch(() => { if (!signal.aborted) setComments(null); });
+    return () => controller.abort();
+  }, [leadId, token, commentsVersion]);
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void requestDashboard<LeadEvent[]>('/api/leads/events?lead_id=' + leadId, token, { signal })
+      .then((items) => { if (!signal.aborted) setHistory(items); })
+      .catch(() => { if (!signal.aborted) setHistory(null); });
+    return () => controller.abort();
+  }, [leadId, token, historyOpen, activityVersion]);
+
+  async function mutate(action: () => Promise<void>, showError = setError) {
+    if (busy) return;
+    setBusy(true);
+    showError('');
+    try {
+      await action();
+    } catch (failure) {
+      showError(failure instanceof Error ? failure.message : 'Не удалось выполнить запрос.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function applyPatch(patch: LeadPatch) {
+    const response = await requestDashboard<{ data: Lead }>('/api/leads?id=' + leadId, token, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    onUpdated(response.data);
+    setActivityVersion((version) => version + 1);
+  }
+
+  function startEdit() {
+    setError('');
+    setDraft({ name: lead.name, phone: lead.phone, project: lead.project ?? '' });
+  }
+
+  function saveEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!draft) return;
+    const patch: LeadPatch = {};
+    for (const field of ['name', 'phone', 'project'] as const) {
+      if (draft[field] !== (lead[field] ?? '')) patch[field] = draft[field];
+    }
+    void mutate(async () => {
+      if (Object.keys(patch).length > 0) await applyPatch(patch);
+      setDraft(null);
+    });
+  }
+
+  function addComment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = commentText.trim();
+    if (!text) return;
+    void mutate(async () => {
+      await requestDashboard('/api/leads/comments?lead_id=' + leadId, token, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      setCommentText('');
+      setCommentsVersion((version) => version + 1);
+      setActivityVersion((version) => version + 1);
+    }, setCommentError);
+  }
+
+  function deleteLead() {
+    void mutate(async () => {
+      await requestDashboard('/api/leads?id=' + leadId, token, { method: 'DELETE' });
+      confirmDelete.current?.close();
+      onDeleted(leadId);
+    }, setDeleteError);
+  }
 
   return (
     <div className="dashboard-lead-details" id={'dashboard-lead-' + lead.id}>
       <dl className="dashboard-fields">
         <div><dt>Заявка</dt><dd>#{lead.id}</dd></div>
-        <div><dt>Имя</dt><dd>{lead.name}</dd></div>
-        <div><dt>Телефон</dt><dd><a href={'tel:' + lead.phone}>{lead.phone}</a></dd></div>
+        {!draft && <div><dt>Имя</dt><dd>{lead.name}</dd></div>}
+        {!draft && <div><dt>Телефон</dt><dd><a href={'tel:' + lead.phone}>{lead.phone}</a></dd></div>}
         <div><dt>Дата</dt><dd>{formatDate(leadTime(lead), deadlineFormat)}</dd></div>
-        {lead.project && <div><dt>Проект</dt><dd>{lead.project}</dd></div>}
+        {!draft && lead.project && <div><dt>Проект</dt><dd>{lead.project}</dd></div>}
         {lead.source && <div><dt>Источник</dt><dd>{lead.source === 'site' ? 'Сайт' : lead.source}</dd></div>}
         <div><dt>Статус</dt><dd><StatusBadge status={lead.status} /></dd></div>
       </dl>
 
+      {draft && (
+        <form className="dashboard-card-form" onSubmit={saveEdit}>
+          <label>Имя<input required value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} disabled={busy} /></label>
+          <label>Телефон<input required type="tel" value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} disabled={busy} /></label>
+          <label>Проект<input value={draft.project} onChange={(event) => setDraft({ ...draft, project: event.target.value })} disabled={busy} /></label>
+          <div className="dashboard-card-actions">
+            <button className="dashboard-button" type="submit" disabled={busy}>Сохранить</button>
+            <button className="dashboard-button" type="button" disabled={busy} onClick={() => { setDraft(null); setError(''); }}>Отмена</button>
+          </div>
+        </form>
+      )}
+      {canManage && !draft && (
+        <div className="dashboard-card-actions">
+          <button className="dashboard-button" type="button" disabled={busy} onClick={startEdit}>Редактировать</button>
+          <button className="dashboard-button" type="button" disabled={busy} onClick={() => void mutate(() => applyPatch({ pinned: !lead.pinned }))}>
+            {lead.pinned ? 'Открепить' : 'Закрепить'}
+          </button>
+          {canDelete && (
+            <button className="dashboard-button dashboard-button-danger" type="button" disabled={busy} onClick={() => { setDeleteError(''); confirmDelete.current?.showModal(); }}>
+              Удалить
+            </button>
+          )}
+        </div>
+      )}
+      {canDelete && (
+        <dialog ref={confirmDelete} className="dashboard-delete-dialog" aria-labelledby={'dashboard-delete-' + leadId} onCancel={(event) => { if (busy) event.preventDefault(); }}>
+          <h3 id={'dashboard-delete-' + leadId}>Удалить заявку #{leadId}?</h3>
+          <p>Заявка, её задачи, комментарии и история будут удалены.</p>
+          {deleteError && <p className="dashboard-error" role="alert">{deleteError}</p>}
+          <div className="dashboard-card-actions">
+            <button className="dashboard-button" type="button" autoFocus disabled={busy} onClick={() => confirmDelete.current?.close()}>Отмена</button>
+            <button className="dashboard-button dashboard-button-danger" type="button" disabled={busy} onClick={deleteLead}>Удалить заявку</button>
+          </div>
+        </dialog>
+      )}
+      {error && <p className="dashboard-error" role="alert">{error}</p>}
+
       {canManage && (
         <>
-          {available.length > 0 && (
+          {!draft && available.length > 0 && (
             <div className="dashboard-status-actions" aria-label="Сменить статус">
               {available.map((status) => (
                 <button
@@ -140,15 +313,14 @@ function LeadDetails({ lead, canManage, tasks, changing, error, onChange }: {
                   className="dashboard-button"
                   type="button"
                   aria-label={'Перевести в статус «' + statusLabels[status] + '»'}
-                  disabled={changing}
-                  onClick={() => onChange(status)}
+                  disabled={busy}
+                  onClick={() => void mutate(() => applyPatch({ status }))}
                 >
                   {statusLabels[status]}
                 </button>
               ))}
             </div>
           )}
-          {error && <p className="dashboard-error" role="alert">Не удалось сменить статус заявки.</p>}
           <h3 className="dashboard-detail-heading">Задачи по заявке</h3>
           {tasks === undefined && <p className="dashboard-help" role="status">Загружаем задачи…</p>}
           {tasks === null && <p className="dashboard-error" role="alert">Не удалось загрузить задачи.</p>}
@@ -168,6 +340,55 @@ function LeadDetails({ lead, canManage, tasks, changing, error, onChange }: {
           )}
         </>
       )}
+      <h3 className="dashboard-detail-heading">Комментарии</h3>
+      {comments === undefined && <p className="dashboard-help" role="status">Загружаем комментарии…</p>}
+      {comments === null && <p className="dashboard-error" role="alert">Не удалось загрузить комментарии.</p>}
+      {comments?.length === 0 && <p className="dashboard-help">Комментариев пока нет.</p>}
+      {comments && comments.length > 0 && (
+        <ul className="dashboard-activity-list">
+          {comments.map((comment) => (
+            <li key={comment.id}>
+              <div className="dashboard-task-meta">
+                <strong>{comment.author}</strong>
+                <time dateTime={comment.created_at}>{formatDate(Date.parse(comment.created_at), deadlineFormat)}</time>
+              </div>
+              <p>{comment.text}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canManage && (
+        <form className="dashboard-card-form dashboard-comment-form" onSubmit={addComment}>
+          <label>Новый комментарий<textarea rows={3} maxLength={4000} value={commentText} onChange={(event) => setCommentText(event.target.value)} disabled={busy} /></label>
+          <button className="dashboard-button" type="submit" disabled={busy || !commentText.trim()}>Добавить комментарий</button>
+        </form>
+      )}
+      {commentError && <p className="dashboard-error" role="alert">{commentError}</p>}
+      <details className="dashboard-history" onToggle={(event) => setHistoryOpen(event.currentTarget.open)}>
+        <summary>История изменений</summary>
+        {historyOpen && (
+          <>
+            {history === undefined && <p className="dashboard-help" role="status">Загружаем историю…</p>}
+            {history === null && <p className="dashboard-error" role="alert">Не удалось загрузить историю.</p>}
+            {history?.length === 0 && <p className="dashboard-help">Изменений пока нет.</p>}
+            {history && history.length > 0 && (
+              <ul className="dashboard-activity-list">
+                {history.map((entry) => (
+                  <li key={entry.id}>
+                    <div className="dashboard-task-meta">
+                      <strong>{entry.actor_name}</strong>
+                      <time dateTime={entry.created_at}>{formatDate(Date.parse(entry.created_at), deadlineFormat)}</time>
+                    </div>
+                    <p><strong>{eventLabels[entry.action] ?? entry.action}</strong></p>
+                    {entry.old_value !== null && <p>Было: {eventValue(entry.action, entry.old_value)}</p>}
+                    {entry.new_value !== null && <p>{entry.action === 'comment_added' ? '' : 'Стало: '}{eventValue(entry.action, entry.new_value)}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </details>
     </div>
   );
 }
@@ -219,7 +440,7 @@ function UpcomingTasks({ leads, tasks, loading, now }: {
   );
 }
 
-function DashboardOverview({ token, canManage }: { token: string; canManage: boolean }) {
+function DashboardOverview({ token, canManage, canDelete }: { token: string; canManage: boolean; canDelete: boolean }) {
   const [leads, setLeads] = useState<Lead[] | null>(null);
   const [tasks, setTasks] = useState<TasksByLead>({});
   const [tasksLoading, setTasksLoading] = useState(canManage);
@@ -227,8 +448,6 @@ function DashboardOverview({ token, canManage }: { token: string; canManage: boo
   const [filter, setFilter] = useState<LeadStatus | null>(null);
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState<number | null>(null);
-  const [pendingUpdate, setPendingUpdate] = useState<number | null>(null);
-  const [statusError, setStatusError] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
@@ -269,23 +488,13 @@ function DashboardOverview({ token, canManage }: { token: string; canManage: boo
     return () => controller.abort();
   }, [canManage, token]);
 
-  async function changeStatus(id: number, status: LeadStatus) {
-    if (pendingUpdate !== null) return;
-    setPendingUpdate(id);
-    setStatusError(null);
+  function updateLead(updated: Lead) {
+    setLeads((current) => current?.map((lead) => lead.id === updated.id ? updated : lead) ?? null);
+  }
 
-    try {
-      await requestDashboard('/api/leads?id=' + id, token, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status }),
-      });
-      setLeads((current) => current?.map((lead) => lead.id === id ? { ...lead, status } : lead) ?? null);
-    } catch {
-      setStatusError(id);
-    } finally {
-      setPendingUpdate(null);
-    }
+  function removeLead(id: number) {
+    setLeads((current) => current?.filter((lead) => lead.id !== id) ?? null);
+    setExpanded((current) => current === id ? null : current);
   }
 
   if (loadError) return <p className="dashboard-message dashboard-error" role="alert">Не удалось загрузить заявки.</p>;
@@ -310,6 +519,7 @@ function DashboardOverview({ token, canManage }: { token: string; canManage: boo
       .toLocaleLowerCase('ru-RU').includes(query);
   });
   const latest = matching.toSorted((first, second) =>
+    Number(second.pinned) - Number(first.pinned) ||
     (leadTime(second) || 0) - (leadTime(first) || 0) || second.id - first.id,
   ).slice(0, 20);
 
@@ -391,6 +601,7 @@ function DashboardOverview({ token, canManage }: { token: string; canManage: boo
                       <span className="dashboard-lead-contact">
                         <strong>{lead.name}</strong>
                         <span>{lead.phone}</span>
+                        {lead.pinned && <span className="dashboard-pin-label">Закреплена</span>}
                       </span>
                       <span className="dashboard-lead-project">{lead.project}</span>
                       <span className="dashboard-lead-status"><StatusBadge status={lead.status} /></span>
@@ -399,11 +610,12 @@ function DashboardOverview({ token, canManage }: { token: string; canManage: boo
                     {isExpanded && (
                       <LeadDetails
                         lead={lead}
+                        token={token}
                         canManage={canManage}
+                        canDelete={canDelete}
                         tasks={tasks[lead.id]}
-                        changing={pendingUpdate !== null}
-                        error={statusError === lead.id}
-                        onChange={(status) => void changeStatus(lead.id, status)}
+                        onUpdated={updateLead}
+                        onDeleted={removeLead}
                       />
                     )}
                   </li>
@@ -469,7 +681,7 @@ export default function Dashboard() {
       <main className="dashboard-container dashboard-content">
         {!user && !error && <p className="dashboard-message" role="status">Загружаем профиль…</p>}
         {error && <p className="dashboard-message dashboard-error" role="alert">Не удалось загрузить профиль.</p>}
-        {user && token && canView && <DashboardOverview token={token} canManage={canManage} />}
+        {user && token && canView && <DashboardOverview token={token} canManage={canManage} canDelete={user.role === 'admin'} />}
         {user?.role === 'referral' && <p className="dashboard-message">Личный кабинет партнёра — скоро</p>}
         {user && !canView && user.role !== 'referral' && (
           <p className="dashboard-message">Дашборд недоступен для этой роли.</p>

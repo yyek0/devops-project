@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/yyek0/domobeton-website/internal/database"
+	"github.com/yyek0/domobeton-website/internal/models"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -27,11 +29,23 @@ type authIdentityKey struct{}
 type authIdentity struct {
 	userID int
 	role   string
+	name   string
 }
 
 func authenticatedIdentity(r *http.Request) authIdentity {
 	identity, _ := r.Context().Value(authIdentityKey{}).(authIdentity)
 	return identity
+}
+
+func (identity authIdentity) leadActor() models.LeadActor {
+	if identity.userID == 0 {
+		return models.LeadActor{Name: identity.name}
+	}
+	name := strings.TrimSpace(identity.name)
+	if name == "" {
+		name = fmt.Sprintf("Пользователь #%d", identity.userID)
+	}
+	return models.LeadActor{UserID: &identity.userID, Name: name}
 }
 
 func (h *Handlers) HandleRegister(w http.ResponseWriter, r *http.Request) {
@@ -138,13 +152,13 @@ func (h *Handlers) authRequired(allowServiceKey bool, roles []string) func(http.
 			var identity authIdentity
 			if allowServiceKey && len(h.serviceKey) > 0 &&
 				subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Service-Key")), h.serviceKey) == 1 {
-				identity.role = "admin"
+				identity = authIdentity{role: "admin", name: "Telegram-бот"}
 			} else {
 				claims, ok := h.authenticateBearer(w, r)
 				if !ok {
 					return
 				}
-				identity = authIdentity{userID: claims.UserID, role: claims.Role}
+				identity = authIdentity{userID: claims.UserID, role: claims.Role, name: claims.Name}
 			}
 			if len(roles) > 0 && !slices.Contains(roles, identity.role) {
 				h.respondWithError(w, "Недостаточно прав", http.StatusForbidden, errors.New("role is not allowed"))

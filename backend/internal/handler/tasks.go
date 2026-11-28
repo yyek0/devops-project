@@ -12,7 +12,7 @@ import (
 	"github.com/yyek0/domobeton-website/internal/models"
 )
 
-func taskQueryID(r *http.Request, key string) (int, error) {
+func positiveQueryID(r *http.Request, key string) (int, error) {
 	id, err := strconv.ParseInt(r.URL.Query().Get(key), 10, 32)
 	if err != nil || id <= 0 {
 		return 0, errors.New("expected a positive integer query parameter: " + key)
@@ -65,7 +65,7 @@ func (h *Handlers) HandleCreateTask(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) HandleGetTasks(w http.ResponseWriter, r *http.Request) {
-	leadID, err := taskQueryID(r, "lead_id")
+	leadID, err := positiveQueryID(r, "lead_id")
 	if err != nil {
 		h.respondWithError(w, "Неверный ID заявки", http.StatusBadRequest, err)
 		return
@@ -94,7 +94,7 @@ func (h *Handlers) HandleGetTasks(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) HandlePatchTask(w http.ResponseWriter, r *http.Request) {
-	id, err := taskQueryID(r, "id")
+	id, err := positiveQueryID(r, "id")
 	if err != nil {
 		h.respondWithError(w, "Неверный ID задачи", http.StatusBadRequest, err)
 		return
@@ -115,12 +115,12 @@ func (h *Handlers) HandlePatchTask(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) HandleDeleteTask(w http.ResponseWriter, r *http.Request) {
-	id, err := taskQueryID(r, "id")
+	id, err := positiveQueryID(r, "id")
 	if err != nil {
 		h.respondWithError(w, "Неверный ID задачи", http.StatusBadRequest, err)
 		return
 	}
-	err = h.Database.DeleteTask(r.Context(), id)
+	err = h.Database.DeleteTask(r.Context(), id, authenticatedIdentity(r).leadActor())
 	h.respondTaskMutation(w, err, "Не удалось удалить задачу")
 }
 
