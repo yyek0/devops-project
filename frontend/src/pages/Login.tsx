@@ -130,6 +130,7 @@ export default function Login() {
     }
     let registered = false;
     let token: unknown;
+    const rateLimitMessage = 'Слишком много попыток. Подождите минуту.';
 
     setError('');
     setPending(true);
@@ -140,6 +141,10 @@ export default function Login() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name, phone, password, invite_code: inviteCode }),
         });
+        if (registration.status === 429) {
+          setError(rateLimitMessage);
+          return;
+        }
         const result = await registration.json().catch(() => null);
         if (!registration.ok) {
           setError(typeof result?.message === 'string' && result.message
@@ -159,6 +164,10 @@ export default function Login() {
           body: JSON.stringify({ phone, password }),
         });
 
+        if (response.status === 429) {
+          setError(rateLimitMessage);
+          return;
+        }
         if (!registered && response.status === 401) {
           setError('Неверный телефон или пароль.');
           return;
