@@ -161,7 +161,7 @@ func (db *PostgresDB) CreateAIPrompt(ctx context.Context, taskKey, text string, 
 		var err error
 		prompt, err = scanAIPrompt(tx.QueryRow(ctx, `
 			INSERT INTO ai_prompts (task_key, version, text, is_active, created_by)
-			SELECT $1, COALESCE(max(version), 0) + 1, $2, true, $3 FROM ai_prompts WHERE task_key = $1
+			VALUES ($1::text, (SELECT COALESCE(max(version), 0) + 1 FROM ai_prompts WHERE task_key = $1::text), $2, true, $3)
 			RETURNING `+aiPromptColumns, taskKey, text, createdBy))
 		return err
 	})
