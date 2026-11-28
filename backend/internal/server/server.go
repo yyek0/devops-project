@@ -120,6 +120,15 @@ func (s *Server) StartServer() error {
 	router.Path("/api/invites").Methods("POST", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleCreateInvite)))
 	router.Path("/api/invites").Methods("GET", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleListInvites)))
 	router.Path("/api/invites").Methods("DELETE", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleRevokeInvite)))
+	router.Path("/api/ai/providers").Methods("GET", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleGetAIProviders)))
+	router.Path("/api/ai/providers").Methods("POST", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleCreateAIProvider)))
+	router.Path("/api/ai/providers").Methods("PATCH", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandlePatchAIProvider)))
+	router.Path("/api/ai/providers").Methods("DELETE", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleDeleteAIProvider)))
+	router.Path("/api/ai/providers/test").Methods("POST", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleTestAIProvider)))
+	router.Path("/api/ai/prompts").Methods("GET", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleGetAIPrompts)))
+	router.Path("/api/ai/prompts").Methods("POST", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleCreateAIPrompt)))
+	router.Path("/api/ai/prompts/activate").Methods("POST", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleActivateAIPrompt)))
+	router.Path("/api/ai/logs").Methods("GET", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleGetAILogs)))
 
 	srv := &http.Server{
 		Addr:    os.Getenv("PORT"),

@@ -36,6 +36,7 @@ type Storage interface {
 	LeadStorage
 	TaskStorage
 	UserStorage
+	AIStorage
 }
 
 type PostgresDB struct {

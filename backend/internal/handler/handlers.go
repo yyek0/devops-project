@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/yyek0/domobeton-website/internal/ai"
 	"github.com/yyek0/domobeton-website/internal/database"
 	"github.com/yyek0/domobeton-website/internal/models"
 	"go.uber.org/zap"
@@ -21,6 +22,7 @@ import (
 
 type Handlers struct {
 	Database    database.Storage
+	AI          *ai.Service
 	Logger      *zap.Logger
 	RelayURL    string
 	RelaySecret string
@@ -77,6 +79,7 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 func NewHandler(db database.Storage, lg *zap.Logger, relayURL, relaySecret, jwtSecret string) *Handlers {
 	return &Handlers{
 		Database:    db,
+		AI:          ai.NewService(db, os.Getenv("AI_ENCRYPTION_KEY"), lg),
 		Logger:      lg,
 		RelayURL:    relayURL,
 		RelaySecret: relaySecret,

@@ -1020,10 +1020,352 @@ function UsersPanel({ token, currentUserId, onCurrentUserChanged }: {
   );
 }
 
+const aiTaskLabels = {
+  avito_message: 'Сообщения Авито', call_summary: 'Разбор звонков', vk_reply: 'Ответы VK', lead_analysis: 'Анализ заявок',
+} as const;
+
+type AITask = keyof typeof aiTaskLabels;
+
+interface AIProvider {
+  id: number;
+  name: string;
+  base_url: string;
+  key_tail: string;
+  model: string;
+  is_default: boolean;
+  is_active: boolean;
+}
+
+interface AIPrompt {
+  id: number;
+  version: number;
+  text: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+interface AITestResult {
+  status: 'success' | 'error';
+  error?: string;
+  duration_ms: number;
+}
+
+interface AILog extends AITestResult {
+  id: number;
+  provider_id: number | null;
+  task_key: string;
+  model: string;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  created_at: string;
+}
+
+function AIConnections({ token, providers, onChanged, onLogged }: {
+  token: string;
+  providers: AIProvider[] | null | undefined;
+  onChanged: () => void;
+  onLogged: () => void;
+}) {
+  const [editor, setEditor] = useState<AIProvider | 'create' | null>(null);
+  const [testResults, setTestResults] = useState<Record<number, AITestResult>>({});
+  const [testing, setTesting] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [deleting, setDeleting] = useState<AIProvider | null>(null);
+  const removeDialog = useRef<HTMLDialogElement>(null);
+
+  async function change(action: () => Promise<void>) {
+    setBusy(true);
+    setError('');
+    try {
+      await action();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Не удалось выполнить операцию.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editor) return;
+    const form = new FormData(event.currentTarget);
+    const endpoint = editor === 'create' ? '/api/ai/providers' : '/api/ai/providers?id=' + editor.id;
+    void change(async () => {
+      await requestDashboard(endpoint, token, {
+        method: editor === 'create' ? 'POST' : 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: form.get('name'), base_url: form.get('base_url'), model: form.get('model'),
+          api_key: form.get('api_key'), is_active: form.has('is_active') }),
+      });
+      setEditor(null);
+      onChanged();
+    });
+  }
+
+  function setDefault(id: number) {
+    void change(async () => {
+      await requestDashboard('/api/ai/providers?id=' + id, token, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ is_default: true }),
+      });
+      onChanged();
+    });
+  }
+
+  async function testProvider(id: number) {
+    setError('');
+    setTesting(id);
+    try {
+      const result = await requestDashboard<AITestResult>('/api/ai/providers/test?id=' + id, token, { method: 'POST' });
+      setTestResults((previous) => ({ ...previous, [id]: result }));
+      onLogged();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Не удалось проверить подключение.');
+    } finally {
+      setTesting(null);
+    }
+  }
+
+  function deleteProvider(id: number) {
+    void change(async () => {
+      await requestDashboard('/api/ai/providers?id=' + id, token, { method: 'DELETE' });
+      if (editor !== 'create' && editor?.id === id) setEditor(null);
+      removeDialog.current?.close();
+      onChanged();
+      onLogged();
+    });
+  }
+
+  const editing = editor === 'create' ? null : editor;
+  const locked = busy || testing !== null;
+
+  return (
+    <section className="dashboard-panel" aria-labelledby="dashboard-ai-connections">
+      <div className="dashboard-panel-header">
+        <h2 id="dashboard-ai-connections">Подключения</h2>
+        <button className="dashboard-button" type="button" disabled={locked} onClick={() => { setError(''); setEditor('create'); }}>Добавить подключение</button>
+      </div>
+      {editor && (
+        <form className="dashboard-card-form dashboard-ai-form" key={editing?.id ?? 'create'} onSubmit={save}
+          aria-label={editing ? 'Изменить подключение' : 'Добавить подключение'}>
+          <label>Название<input name="name" defaultValue={editing?.name} maxLength={120} required disabled={locked} /></label>
+          <label>Адрес API<input name="base_url" type="url" placeholder="https://example.com/v1" defaultValue={editing?.base_url} required disabled={locked} /></label>
+          <label>Модель<input name="model" defaultValue={editing?.model} maxLength={200} required disabled={locked} /></label>
+          <label>API-ключ<input name="api_key" type="password" autoComplete="new-password" minLength={5} maxLength={4096} required={!editing}
+            placeholder={editing ? 'Оставьте пустым, чтобы сохранить ключ' : undefined} disabled={locked} /></label>
+          <label className="dashboard-ai-checkbox"><input name="is_active" type="checkbox" defaultChecked={editing?.is_active ?? true} disabled={locked} />Активно</label>
+          <div className="dashboard-card-actions">
+            <button className="dashboard-button" type="submit" disabled={locked}>Сохранить</button>
+            <button className="dashboard-button" type="button" disabled={locked} onClick={() => { setError(''); setEditor(null); }}>Отмена</button>
+          </div>
+        </form>
+      )}
+      {error && !deleting && <p className="dashboard-panel-message dashboard-error" role="alert">{error}</p>}
+      {providers === undefined && <p className="dashboard-panel-message" role="status">Загружаем подключения…</p>}
+      {providers === null && <p className="dashboard-panel-message dashboard-error" role="alert">Не удалось загрузить подключения.</p>}
+      {providers?.length === 0 && <p className="dashboard-panel-message">Подключений пока нет.</p>}
+      {providers && providers.length > 0 && (
+        <ul className="dashboard-list">
+          {providers.map((provider) => {
+            const result = testResults[provider.id];
+            return (
+              <li className="dashboard-ai-provider" key={provider.id}>
+                <div className="dashboard-user-info">
+                  <strong>{provider.name}</strong>
+                  <span>{provider.base_url}</span>
+                  <span>{provider.model}</span>
+                  <span>API-ключ <code>…{provider.key_tail}</code></span>
+                  <span className="dashboard-user-state" data-active={provider.is_active}>
+                    {provider.is_default ? 'Основное' : provider.is_active ? 'Активно' : 'Отключено'}
+                  </span>
+                </div>
+                <div className="dashboard-admin-actions">
+                  <button className="dashboard-button" type="button" disabled={locked} onClick={() => { setError(''); setEditor(provider); }}>Изменить</button>
+                  {!provider.is_default && <button className="dashboard-button" type="button" disabled={locked || !provider.is_active} onClick={() => setDefault(provider.id)}>Сделать основным</button>}
+                  <button className="dashboard-button" type="button" disabled={locked} onClick={() => void testProvider(provider.id)}>{testing === provider.id ? 'Проверяем…' : 'Проверить'}</button>
+                  <button className="dashboard-button dashboard-button-danger" type="button" disabled={locked}
+                    onClick={() => { setError(''); setDeleting(provider); removeDialog.current?.showModal(); }}>Удалить</button>
+                </div>
+                {result && <p className={result.status === 'error' ? 'dashboard-error' : 'dashboard-help'} role="status">
+                  {result.status === 'success' ? 'Подключение работает.' : result.error} Время ответа {result.duration_ms} мс.
+                </p>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <dialog ref={removeDialog} className="dashboard-delete-dialog" aria-labelledby="dashboard-ai-delete"
+        onCancel={(event) => { if (busy) event.preventDefault(); }} onClose={() => { setDeleting(null); setError(''); }}>
+        <h3 id="dashboard-ai-delete">Удалить подключение?</h3>
+        <p>{deleting?.name}</p>
+        {error && <p className="dashboard-error" role="alert">{error}</p>}
+        <div className="dashboard-card-actions">
+          <button className="dashboard-button" type="button" autoFocus disabled={busy} onClick={() => removeDialog.current?.close()}>Отмена</button>
+          {deleting && <button className="dashboard-button dashboard-button-danger" type="button" disabled={busy} onClick={() => deleteProvider(deleting.id)}>Удалить</button>}
+        </div>
+      </dialog>
+    </section>
+  );
+}
+
+function AIPromptHistory({ token, task }: { token: string; task: AITask }) {
+  const [history, setHistory] = useState<AIPrompt[] | null>();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const active = history?.find((version) => version.is_active);
+  const text = draft ?? active?.text ?? '';
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void requestDashboard<AIPrompt[]>('/api/ai/prompts?task_key=' + task, token, { signal })
+      .then((items) => { if (!signal.aborted) setHistory(items); })
+      .catch(() => { if (!signal.aborted) setHistory(null); });
+    return () => controller.abort();
+  }, [task, token]);
+
+  async function saveVersion(id?: number) {
+    setBusy(true);
+    setError('');
+    try {
+      const item = await requestDashboard<AIPrompt>(id === undefined ? '/api/ai/prompts' : '/api/ai/prompts/activate?id=' + id, token, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: id === undefined ? JSON.stringify({ task_key: task, text }) : undefined,
+      });
+      setHistory((previous) => [item, ...(previous ?? []).filter((version) => version.id !== item.id).map((version) => ({ ...version, is_active: false }))]
+        .sort((first, second) => second.version - first.version));
+      setDraft(null);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Не удалось сохранить промпт.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      {history === undefined && <p className="dashboard-panel-message" role="status">Загружаем промпт…</p>}
+      {history === null && <p className="dashboard-panel-message dashboard-error" role="alert">Не удалось загрузить промпт.</p>}
+      {history && (
+        <>
+          <form className="dashboard-card-form dashboard-ai-prompt-form" onSubmit={(event) => { event.preventDefault(); void saveVersion(); }}>
+            <p className="dashboard-help" role="status">{active ? 'Активная версия ' + active.version : 'Активной версии пока нет.'}</p>
+            <label>Текст промпта<textarea rows={7} maxLength={20000} value={text} onChange={(event) => setDraft(event.currentTarget.value)} disabled={busy} required /></label>
+            <div className="dashboard-card-actions"><button className="dashboard-button" type="submit" disabled={busy || !text.trim()}>Сохранить как новую версию</button></div>
+          </form>
+          {error && <p className="dashboard-panel-message dashboard-error" role="alert">{error}</p>}
+          <details className="dashboard-history dashboard-ai-history">
+            <summary>История версий</summary>
+            {history.length === 0 && <p className="dashboard-help">Версий пока нет.</p>}
+            <ul className="dashboard-activity-list">
+              {history.map((version) => (
+                <li key={version.id}>
+                  <div className="dashboard-task-meta">
+                    <strong>Версия {version.version}{version.is_active ? ' · активна' : ''}</strong>
+                    <time dateTime={version.created_at}>{formatDate(Date.parse(version.created_at), deadlineFormat)}</time>
+                  </div>
+                  <p>{version.text}</p>
+                  {!version.is_active && <button className="dashboard-button" type="button" disabled={busy} onClick={() => void saveVersion(version.id)}>Вернуть эту версию</button>}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </>
+      )}
+    </>
+  );
+}
+
+const aiLogPageSize = 20;
+
+function AILogTable({ token, providers }: { token: string; providers: AIProvider[] | null | undefined }) {
+  const [offset, setOffset] = useState(0);
+  const [page, setPage] = useState<{ offset: number; logs: AILog[] | null }>();
+  const logs = page?.offset === offset ? page.logs : undefined;
+  const names = new Map(providers?.map((provider) => [provider.id, provider.name]));
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void requestDashboard<AILog[]>('/api/ai/logs?limit=' + (aiLogPageSize + 1) + '&offset=' + offset, token, { signal })
+      .then((items) => { if (!signal.aborted) setPage({ offset, logs: items }); })
+      .catch(() => { if (!signal.aborted) setPage({ offset, logs: null }); });
+    return () => controller.abort();
+  }, [offset, token]);
+
+  return (
+    <section className="dashboard-panel" aria-labelledby="dashboard-ai-logs">
+      <div className="dashboard-panel-header"><h2 id="dashboard-ai-logs">Журнал</h2></div>
+      {logs === undefined && <p className="dashboard-panel-message" role="status">Загружаем журнал…</p>}
+      {logs === null && <p className="dashboard-panel-message dashboard-error" role="alert">Не удалось получить журнал.</p>}
+      {logs?.length === 0 && <p className="dashboard-panel-message">Обращений пока нет.</p>}
+      {logs && logs.length > 0 && (
+        <div className="dashboard-ai-table" tabIndex={0} role="region" aria-label="Обращения к нейросетям">
+          <table>
+            <thead><tr><th>Время</th><th>Подключение</th><th>Задача</th><th>Модель</th><th>Токены вход / выход</th><th>Длительность</th><th>Результат</th></tr></thead>
+            <tbody>{logs.slice(0, aiLogPageSize).map((log) => (
+              <tr key={log.id}>
+                <td><time dateTime={log.created_at}>{formatDate(Date.parse(log.created_at), deadlineFormat)}</time></td>
+                <td>{log.provider_id === null ? '—' : names.get(log.provider_id) ?? '#' + log.provider_id}</td>
+                <td>{log.task_key === 'provider_test' ? 'Проверка подключения' : aiTaskLabels[log.task_key as AITask] ?? log.task_key}</td>
+                <td>{log.model || '—'}</td>
+                <td>{log.prompt_tokens ?? '—'} / {log.completion_tokens ?? '—'}</td>
+                <td>{log.duration_ms} мс</td>
+                <td className={log.status === 'error' ? 'dashboard-error' : undefined}>{log.status === 'success' ? 'Успешно' : log.error || 'Ошибка'}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+      {(offset > 0 || (logs && logs.length > aiLogPageSize)) && (
+        <div className="dashboard-admin-actions dashboard-ai-pagination">
+          <button className="dashboard-button" type="button" disabled={offset === 0} onClick={() => setOffset((value) => value - aiLogPageSize)}>Назад</button>
+          <button className="dashboard-button" type="button" disabled={!logs || logs.length <= aiLogPageSize} onClick={() => setOffset((value) => value + aiLogPageSize)}>Далее</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AIAdminPanel({ token }: { token: string }) {
+  const [providers, setProviders] = useState<AIProvider[] | null>();
+  const [version, setVersion] = useState(0);
+  const [logVersion, setLogVersion] = useState(0);
+  const [task, setTask] = useState<AITask>('avito_message');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void requestDashboard<AIProvider[]>('/api/ai/providers', token, { signal })
+      .then((items) => { if (!signal.aborted) setProviders(items); })
+      .catch(() => { if (!signal.aborted) setProviders(null); });
+    return () => controller.abort();
+  }, [token, version]);
+
+  return (
+    <>
+      <AIConnections token={token} providers={providers} onChanged={() => setVersion((value) => value + 1)} onLogged={() => setLogVersion((value) => value + 1)} />
+      <section className="dashboard-panel" aria-labelledby="dashboard-ai-prompts">
+        <div className="dashboard-panel-header">
+          <h2 id="dashboard-ai-prompts">Промпты</h2>
+          <label className="dashboard-admin-field">Задача
+            <select value={task} onChange={(event) => setTask(event.currentTarget.value as AITask)}>
+              {Object.entries(aiTaskLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
+        </div>
+        <AIPromptHistory key={task} token={token} task={task} />
+      </section>
+      <AILogTable key={logVersion} token={token} providers={providers} />
+    </>
+  );
+}
+
 export default function Dashboard() {
   const [user, setUser] = useState<DashboardUser | null>(null);
   const [error, setError] = useState(false);
-  const [section, setSection] = useState<'leads' | 'users'>('leads');
+  const [section, setSection] = useState<'leads' | 'users' | 'ai'>('leads');
   const token = window.localStorage.getItem('token');
 
   useEffect(() => {
@@ -1051,7 +1393,7 @@ export default function Dashboard() {
 
   const canManage = user?.role === 'admin' || user?.role === 'manager';
   const canView = canManage || user?.role === 'accountant';
-  const viewUsers = user?.role === 'admin' && section === 'users';
+  const visibleSection = user?.role === 'admin' ? section : 'leads';
 
   return (
     <div className="dashboard">
@@ -1078,15 +1420,16 @@ export default function Dashboard() {
       <main className="dashboard-container dashboard-content">
         {user?.role === 'admin' && (
           <nav className="dashboard-section-tabs" aria-label="Разделы дашборда">
-            <button className="dashboard-button" type="button" aria-pressed={!viewUsers} onClick={() => setSection('leads')}>Заявки</button>
-            <button className="dashboard-button" type="button" aria-pressed={viewUsers} onClick={() => setSection('users')}>Пользователи</button>
+            <button className="dashboard-button" type="button" aria-pressed={visibleSection === 'leads'} onClick={() => setSection('leads')}>Заявки</button>
+            <button className="dashboard-button" type="button" aria-pressed={visibleSection === 'users'} onClick={() => setSection('users')}>Пользователи</button>
+            <button className="dashboard-button" type="button" aria-pressed={visibleSection === 'ai'} onClick={() => setSection('ai')}>Нейросети</button>
           </nav>
         )}
         {!user && !error && <p className="dashboard-message" role="status">Загружаем профиль…</p>}
         {error && <p className="dashboard-message dashboard-error" role="alert">Не удалось загрузить профиль.</p>}
-        {user && token && canView && (viewUsers
-          ? <UsersPanel token={token} currentUserId={user.id} onCurrentUserChanged={setUser} />
-          : <DashboardOverview token={token} canManage={canManage} canDelete={user.role === 'admin'} />)}
+        {user && token && canView && visibleSection === 'users' && <UsersPanel token={token} currentUserId={user.id} onCurrentUserChanged={setUser} />}
+        {user && token && canView && visibleSection === 'ai' && <AIAdminPanel token={token} />}
+        {user && token && canView && visibleSection === 'leads' && <DashboardOverview token={token} canManage={canManage} canDelete={user.role === 'admin'} />}
         {user?.role === 'referral' && <p className="dashboard-message">Личный кабинет партнёра — скоро</p>}
         {user && !canView && user.role !== 'referral' && (
           <p className="dashboard-message">Дашборд недоступен для этой роли.</p>
