@@ -1,9 +1,5 @@
 import type { ILead } from '../types';
 
-
-// Пока работаем локально, стучимся на порт 8080, где крутится твой Go-сервер
-// const API_URL = 'http://localhost:8080/api';
-
 export const submitLead = async (leadData: ILead) => {
   try {
     const response = await fetch(`/api/leads`, {
