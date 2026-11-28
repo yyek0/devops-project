@@ -38,7 +38,7 @@ func (h *Handlers) HandleRegister(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimSpace(input.Name)
 	phone := strings.TrimSpace(input.Phone)
 	code := strings.TrimSpace(input.InviteCode)
-	if name == "" || phone == "" || input.Password == "" || code == "" ||
+	if phone == "" || input.Password == "" || code == "" ||
 		utf8.RuneCountInString(name) > 255 || utf8.RuneCountInString(phone) > 20 ||
 		utf8.RuneCountInString(code) > 32 || strings.ContainsRune(name+phone+code, 0) {
 		h.respondWithError(w, "Проверьте имя, телефон, пароль и код приглашения", http.StatusBadRequest, errors.New("invalid registration fields"))
