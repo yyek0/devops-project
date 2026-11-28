@@ -18,6 +18,19 @@ func insertLeadEvent(ctx context.Context, tx pgx.Tx, id int, actor models.LeadAc
 	return err
 }
 
+func (db *PostgresDB) CreateManualLead(ctx context.Context, lead models.Lead, actor models.LeadActor) (models.Lead, error) {
+	err := pgx.BeginFunc(ctx, db.Pool, func(tx pgx.Tx) error {
+		var err error
+		lead, err = scanLead(tx.QueryRow(ctx, insertLead+leadColumns,
+			lead.Name, lead.Phone, lead.CreatedAt, lead.Project, lead.Source))
+		if err != nil {
+			return err
+		}
+		return insertLeadEvent(ctx, tx, lead.ID, actor, "lead_created", nil, &lead.Source)
+	})
+	return lead, err
+}
+
 func (db *PostgresDB) PatchLead(ctx context.Context, id int, patch models.LeadPatch, actor models.LeadActor) (models.Lead, error) {
 	var lead models.Lead
 	err := pgx.BeginFunc(ctx, db.Pool, func(tx pgx.Tx) error {

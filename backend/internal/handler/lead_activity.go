@@ -52,14 +52,19 @@ func validateLeadPatch(patch models.LeadPatch) (string, error) {
 			return "Проверьте название проекта (до 100 символов)", errors.New("invalid lead project")
 		}
 	}
-	if patch.Status != nil {
-		switch *patch.Status {
-		case "new", "contacted", "estimate", "contract", "building", "done":
-		default:
-			return "Недопустимый статус заявки", errors.New("invalid lead status")
-		}
+	if patch.Status != nil && !validLeadStatus(*patch.Status) {
+		return "Недопустимый статус заявки", errors.New("invalid lead status")
 	}
 	return "", nil
+}
+
+func validLeadStatus(status string) bool {
+	switch status {
+	case "new", "contacted", "estimate", "contract", "building", "done":
+		return true
+	default:
+		return false
+	}
 }
 
 func (h *Handlers) HandleGetLeadComments(w http.ResponseWriter, r *http.Request) {

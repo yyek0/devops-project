@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"errors"
+	"time"
 
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
@@ -19,7 +20,10 @@ var ErrLeadNotFound = errors.New("not found")
 type LeadStorage interface {
 	Ping(ctx context.Context) error
 	Create(ctx context.Context, lead models.Lead) (int, error)
-	GetAll(ctx context.Context) ([]models.Lead, error)
+	CreateManualLead(ctx context.Context, lead models.Lead, actor models.LeadActor) (models.Lead, error)
+	GetAll(ctx context.Context, query models.LeadQuery) ([]models.Lead, error)
+	GetLeadOverview(ctx context.Context, completedOnly bool, dayStart, dayEnd time.Time) (models.LeadOverview, error)
+	FindLeadsByPhone(ctx context.Context, phone string) ([]models.LeadPhoneMatch, error)
 	Get(ctx context.Context, id int) (models.Lead, error)
 	PatchLead(ctx context.Context, id int, patch models.LeadPatch, actor models.LeadActor) (models.Lead, error)
 	Delete(ctx context.Context, id int) error
@@ -78,14 +82,14 @@ func (db *PostgresDB) Ping(ctx context.Context) error {
 	return nil
 }
 
-func (db *PostgresDB) Create(ctx context.Context, lead models.Lead) (int, error) {
-	sqlQuery := `
-		INSERT INTO leads (name, phone, created_at, project, source)
-		VALUES ($1, $2, $3, NULLIF($4, ''), $5) RETURNING id
-	`
+const insertLead = `
+	INSERT INTO leads (name, phone, created_at, project, source, status)
+	VALUES ($1, $2, $3, NULLIF($4, ''), $5, 'new') RETURNING
+`
 
+func (db *PostgresDB) Create(ctx context.Context, lead models.Lead) (int, error) {
 	var id int
-	err := db.Pool.QueryRow(ctx, sqlQuery, lead.Name, lead.Phone, lead.CreatedAt, lead.Project, lead.Source).Scan(&id)
+	err := db.Pool.QueryRow(ctx, insertLead+` id`, lead.Name, lead.Phone, lead.CreatedAt, lead.Project, lead.Source).Scan(&id)
 	if err != nil {
 		return 0, err
 	}
@@ -102,23 +106,6 @@ func scanLead(row pgx.Row) (models.Lead, error) {
 		return models.Lead{}, ErrLeadNotFound
 	}
 	return lead, err
-}
-
-func (db *PostgresDB) GetAll(ctx context.Context) ([]models.Lead, error) {
-	rows, err := db.Pool.Query(ctx, `SELECT `+leadColumns+` FROM leads ORDER BY pinned DESC, created_at DESC, id DESC`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var leads []models.Lead
-	for rows.Next() {
-		lead, err := scanLead(rows)
-		if err != nil {
-			return nil, err
-		}
-		leads = append(leads, lead)
-	}
-	return leads, rows.Err()
 }
 
 func (db *PostgresDB) Delete(ctx context.Context, id int) error {

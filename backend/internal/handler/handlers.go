@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -183,69 +182,63 @@ func (h *Handlers) HandleCreateLead(w http.ResponseWriter, r *http.Request) {
 		}()
 	}
 
-	if h.RelayURL != "" {
-		go func() {
-			phone := lead.Phone
-			digits := strings.TrimPrefix(phone, "+")
-			if len(digits) == 11 && (digits[0] == '7' || strings.HasPrefix(phone, "8")) {
-				phone = fmt.Sprintf("+7 %s %s %s %s", digits[1:4], digits[4:7], digits[7:9], digits[9:11])
-			}
-
-			createdAt := lead.CreatedAt.In(time.FixedZone("UTC+5", 5*60*60)).Format("15:04 02.01")
-			projectLine := ""
-			if lead.Project != "" {
-				projectLine = "\n" + html.EscapeString(lead.Project)
-			}
-			msg := fmt.Sprintf(
-				"<b>Заявка %d</b>\n\n<code>%s</code>%s\n<blockquote>%s\n%s</blockquote>",
-				lead.ID, html.EscapeString(phone), projectLine, html.EscapeString(lead.Name), createdAt,
-			)
-			body, _ := json.Marshal(map[string]string{"message": msg})
-			req, err := http.NewRequest("POST", h.RelayURL+"/notify", bytes.NewReader(body))
-			if err != nil {
-				h.Logger.Warn("relay: не удалось создать запрос", zap.Error(err))
-				return
-			}
-			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("X-Relay-Secret", h.RelaySecret)
-			resp, err := http.DefaultClient.Do(req)
-			if err != nil {
-				h.Logger.Warn("relay: не удалось отправить запрос", zap.Error(err))
-				return
-			}
-			defer resp.Body.Close()
-			if resp.StatusCode != http.StatusOK {
-				h.Logger.Warn("relay: неожиданный статус", zap.Int("status", resp.StatusCode))
-			}
-		}()
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.notifyLead(lead, "")
+	writeJSON(w, http.StatusCreated, map[string]any{
 		"status":  "success",
 		"message": "Заявка успешно создана",
 		"data":    lead,
 	})
-
 }
 
-func (h *Handlers) HandleGetAllLeads(w http.ResponseWriter, r *http.Request) {
-	leads, err := h.Database.GetAll(r.Context())
-	if err != nil {
-		h.respondWithError(w, "Не удалось получить все заявки", http.StatusInternalServerError, err)
+var relayClient = &http.Client{Timeout: 10 * time.Second}
+
+func (h *Handlers) notifyLead(lead models.Lead, sourceLabel string) {
+	if h.RelayURL == "" {
 		return
 	}
-	if authenticatedIdentity(r).role == "accountant" {
-		leads = slices.DeleteFunc(leads, func(lead models.Lead) bool { return lead.Status != "done" })
+	go func() {
+		phone := lead.Phone
+		digits := strings.TrimPrefix(phone, "+")
+		if len(digits) == 11 && (digits[0] == '7' || strings.HasPrefix(phone, "8")) {
+			phone = fmt.Sprintf("+7 %s %s %s %s", digits[1:4], digits[4:7], digits[7:9], digits[9:11])
+		}
+		createdAt := lead.CreatedAt.In(dashboardTimeZone).Format("15:04 02.01")
+		projectLine, sourceLine := "", ""
+		if lead.Project != "" {
+			projectLine = "\n" + html.EscapeString(lead.Project)
+		}
+		if sourceLabel != "" {
+			sourceLine = "\nИсточник: " + html.EscapeString(sourceLabel)
+		}
+		message := fmt.Sprintf(
+			"<b>Заявка %d</b>\n\n<code>%s</code>%s%s\n<blockquote>%s\n%s</blockquote>",
+			lead.ID, html.EscapeString(phone), projectLine, sourceLine, html.EscapeString(lead.Name), createdAt,
+		)
+		body, _ := json.Marshal(map[string]string{"message": message})
+		h.sendLeadNotification(lead.ID, body)
+	}()
+}
+
+func (h *Handlers) sendLeadNotification(leadID int, body []byte) {
+	req, err := http.NewRequest(http.MethodPost, h.RelayURL+"/notify", bytes.NewReader(body))
+	if err != nil {
+		h.Logger.Warn("relay: не удалось создать запрос", zap.Int("lead_id", leadID), zap.Error(err))
+		return
 	}
-
-	h.Logger.Info("Успешно получены все заявки", zap.Int("count", len(leads)))
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-
-	json.NewEncoder(w).Encode(leads)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Relay-Secret", h.RelaySecret)
+	resp, err := relayClient.Do(req)
+	if err != nil {
+		h.Logger.Warn("relay: не удалось отправить запрос", zap.Int("lead_id", leadID), zap.Error(err))
+		return
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 8<<10))
+	if resp.StatusCode != http.StatusOK {
+		h.Logger.Warn("relay: неожиданный статус", zap.Int("lead_id", leadID), zap.Int("status", resp.StatusCode))
+		return
+	}
+	h.Logger.Info("relay: уведомление принято", zap.Int("lead_id", leadID))
 }
 
 func (h *Handlers) HandleGetLead(w http.ResponseWriter, r *http.Request) {

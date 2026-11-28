@@ -92,6 +92,7 @@ func (s *Server) StartServer() error {
 	router.Use(s.LoggingMiddleware)
 	readLeadsAndTasks := s.httpHandlers.AuthRequiredWithServiceKey("admin", "manager", "accountant")
 	manageLeadsAndTasks := s.httpHandlers.AuthRequiredWithServiceKey("admin", "manager")
+	manageLeadsWithJWT := s.httpHandlers.AuthRequired("admin", "manager")
 	deleteLeads := s.httpHandlers.AuthRequiredWithServiceKey("admin")
 
 	router.Path("/api/health").Methods("GET", "OPTIONS").HandlerFunc(s.httpHandlers.HandleCheckHealth)
@@ -100,6 +101,8 @@ func (s *Server) StartServer() error {
 	router.Path("/api/leads").Methods("GET", "OPTIONS").Handler(readLeadsAndTasks(http.HandlerFunc(s.httpHandlers.HandleGetAllLeads)))
 	router.Path("/api/leads").Methods("PATCH", "OPTIONS").Handler(manageLeadsAndTasks(http.HandlerFunc(s.httpHandlers.HandlePatchLead)))
 	router.Path("/api/leads").Methods("DELETE", "OPTIONS").Handler(deleteLeads(http.HandlerFunc(s.httpHandlers.HandleDeleteLead)))
+	router.Path("/api/leads/manual").Methods("POST", "OPTIONS").Handler(manageLeadsWithJWT(http.HandlerFunc(s.httpHandlers.HandleCreateManualLead)))
+	router.Path("/api/leads/check-phone").Methods("GET", "OPTIONS").Handler(manageLeadsWithJWT(http.HandlerFunc(s.httpHandlers.HandleCheckLeadPhone)))
 	router.Path("/api/leads/comments").Methods("GET", "OPTIONS").Handler(readLeadsAndTasks(http.HandlerFunc(s.httpHandlers.HandleGetLeadComments)))
 	router.Path("/api/leads/comments").Methods("POST", "OPTIONS").Handler(manageLeadsAndTasks(http.HandlerFunc(s.httpHandlers.HandleCreateLeadComment)))
 	router.Path("/api/leads/events").Methods("GET", "OPTIONS").Handler(readLeadsAndTasks(http.HandlerFunc(s.httpHandlers.HandleGetLeadEvents)))

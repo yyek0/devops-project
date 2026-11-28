@@ -15,7 +15,8 @@
 
 .dashboard button,
 .dashboard input,
-.dashboard textarea {
+.dashboard textarea,
+.dashboard select {
   font: inherit;
 }
 
@@ -257,7 +258,7 @@
 }
 
 .dashboard-search {
-  width: min(100%, 250px);
+  width: 100%;
   min-height: 36px;
   padding: 7px 10px;
   border: 1px solid var(--dashboard-border);
@@ -265,6 +266,22 @@
   background: var(--surface-color);
   color: var(--primary-color);
 }
+
+.dashboard-list-tools,
+.dashboard-list-footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--dashboard-border);
+}
+
+.dashboard-panel-header + .dashboard-list-tools { border-top: 0; }
+
+.dashboard-list-footer {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.dashboard-list-footer p { margin: 0; }
 
 .dashboard-list,
 .dashboard-detail-tasks {
@@ -307,6 +324,9 @@
   display: grid;
   gap: 4px;
 }
+
+.dashboard-lead-project { display: grid; gap: 3px; }
+.dashboard-lead-source { font-weight: 600; }
 
 .dashboard-lead-contact strong,
 .dashboard-lead-project,
@@ -399,13 +419,49 @@
 }
 
 .dashboard-card-form input,
-.dashboard-card-form textarea {
+.dashboard-card-form textarea,
+.dashboard-card-form select {
   width: 100%;
   padding: 8px 10px;
   border: 1px solid var(--dashboard-border);
   border-radius: 6px;
   background: var(--surface-color);
   color: var(--primary-color);
+}
+
+.dashboard-new-lead {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 0;
+  padding: 16px;
+  background: var(--bg-color);
+}
+
+.dashboard-phone-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 10px;
+  border: 1px solid var(--dashboard-border);
+  border-radius: 6px;
+  background: var(--surface-color);
+  color: var(--primary-color);
+}
+
+.dashboard-phone-input span { white-space: nowrap; }
+.dashboard-phone-input input { min-width: 0; padding-left: 0; border: 0; }
+.dashboard-phone-input:focus-within { outline: 2px solid var(--emerald-color); outline-offset: 2px; }
+.dashboard-phone-input input:focus-visible { outline: none; }
+
+.dashboard-duplicate,
+.dashboard-form-error { grid-column: 1 / -1; }
+.dashboard-duplicate:empty { display: none; }
+.dashboard-duplicate p {
+  margin: 0;
+  padding: 6px 8px;
+  border-left: 2px solid var(--accent-hover);
+  color: var(--dashboard-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
 
 .dashboard-card-form textarea { resize: vertical; }
@@ -529,6 +585,8 @@
   .dashboard-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .dashboard-new-lead { grid-template-columns: minmax(0, 1fr); }
 
   .dashboard-stages {
     grid-template-columns: none;

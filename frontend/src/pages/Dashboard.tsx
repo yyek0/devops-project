@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import './Dashboard.css';
 
 const statusLabels = {
@@ -29,6 +29,18 @@ const roleLabels: Record<string, string> = {
   accountant: 'Бухгалтер',
   referral: 'Партнёр',
 };
+
+const manualSources = {
+  phone: 'Звонок', whatsapp: 'WhatsApp', office: 'Офис', avito: 'Авито', vk: 'VK', other: 'Другое',
+} as const;
+
+const sourceLabels: Record<string, string> = { site: 'Сайт', ...manualSources };
+
+function sourceLabel(source?: string) {
+  if (!source) return 'Сайт';
+  const key = source.toLowerCase();
+  return Object.hasOwn(sourceLabels, key) ? sourceLabels[key] : source;
+}
 
 const dayFormat = new Intl.DateTimeFormat('ru-RU', {
   timeZone: 'Asia/Yekaterinburg',
@@ -70,7 +82,35 @@ interface LeadTask {
   done: boolean;
 }
 
-type TasksByLead = Record<number, LeadTask[] | null | undefined>;
+interface UpcomingLeadTask {
+  id: number;
+  lead_id: number;
+  lead_name: string;
+  text: string;
+  due_at: string;
+}
+
+interface DashboardSummary {
+  total: number;
+  today: number;
+  statuses: Partial<Record<LeadStatus, number>>;
+  upcoming: UpcomingLeadTask[];
+}
+
+interface LeadListQuery {
+  text: string;
+  status: LeadStatus | null;
+  offset: number;
+}
+
+interface LeadPage {
+  query: LeadListQuery;
+  leads: Lead[];
+  hasMore: boolean;
+  error: boolean;
+}
+
+const leadPageSize = 20;
 
 type LeadDraft = { name: string; phone: string; project: string };
 type LeadPatch = Partial<LeadDraft & { status: LeadStatus; pinned: boolean }>;
@@ -92,6 +132,7 @@ interface LeadEvent {
 }
 
 const eventLabels: Record<string, string> = {
+  lead_created: 'Создана заявка',
   name_changed: 'Изменено имя',
   phone_changed: 'Изменён телефон',
   project_changed: 'Изменён проект',
@@ -141,21 +182,22 @@ function StatusBadge({ status }: { status: string }) {
 
 function eventValue(action: string, value: string | null) {
   if (!value) return '—';
+  if (action === 'lead_created') return sourceLabel(value);
   if (action === 'status_changed' && isLeadStatus(value)) return statusLabels[value];
   if (action === 'pinned_changed') return value === 'true' ? 'Закреплена' : 'Не закреплена';
   return value;
 }
 
-function LeadDetails({ lead, token, canManage, canDelete, tasks, onUpdated, onDeleted }: {
+function LeadDetails({ lead, token, canManage, canDelete, onUpdated, onDeleted }: {
   lead: Lead;
   token: string;
   canManage: boolean;
   canDelete: boolean;
-  tasks: LeadTask[] | null | undefined;
   onUpdated: (lead: Lead) => void;
   onDeleted: (id: number) => void;
 }) {
   const [draft, setDraft] = useState<LeadDraft | null>(null);
+  const [tasks, setTasks] = useState<LeadTask[] | null>();
   const [comments, setComments] = useState<LeadComment[] | null>();
   const [commentText, setCommentText] = useState('');
   const [commentError, setCommentError] = useState('');
@@ -169,6 +211,16 @@ function LeadDetails({ lead, token, canManage, canDelete, tasks, onUpdated, onDe
   const confirmDelete = useRef<HTMLDialogElement>(null);
   const leadId = lead.id;
   const available = isLeadStatus(lead.status) ? transitions[lead.status] : [];
+
+  useEffect(() => {
+    if (!canManage) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void requestDashboard<LeadTask[]>('/api/tasks?lead_id=' + leadId, token, { signal })
+      .then((items) => { if (!signal.aborted) setTasks(items); })
+      .catch(() => { if (!signal.aborted) setTasks(null); });
+    return () => controller.abort();
+  }, [canManage, leadId, token]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -262,7 +314,7 @@ function LeadDetails({ lead, token, canManage, canDelete, tasks, onUpdated, onDe
         {!draft && <div><dt>Телефон</dt><dd><a href={'tel:' + lead.phone}>{lead.phone}</a></dd></div>}
         <div><dt>Дата</dt><dd>{formatDate(leadTime(lead), deadlineFormat)}</dd></div>
         {!draft && lead.project && <div><dt>Проект</dt><dd>{lead.project}</dd></div>}
-        {lead.source && <div><dt>Источник</dt><dd>{lead.source === 'site' ? 'Сайт' : lead.source}</dd></div>}
+        <div><dt>Источник</dt><dd>{sourceLabel(lead.source)}</dd></div>
         <div><dt>Статус</dt><dd><StatusBadge status={lead.status} /></dd></div>
       </dl>
 
@@ -393,37 +445,128 @@ function LeadDetails({ lead, token, canManage, canDelete, tasks, onUpdated, onDe
   );
 }
 
-function UpcomingTasks({ leads, tasks, loading, now }: {
-  leads: Lead[];
-  tasks: TasksByLead;
-  loading: boolean;
-  now: number;
-}) {
-  const upcoming = leads.flatMap((lead) =>
-    (tasks[lead.id] ?? [])
-      .filter((task) => !task.done && task.due_at)
-      .map((task) => ({ task, lead, deadline: Date.parse(task.due_at ?? '') })),
-  ).filter(({ deadline }) => Number.isFinite(deadline))
-    .sort((first, second) => first.deadline - second.deadline);
+function formatPhoneDigits(digits: string) {
+  return [digits.slice(0, 3), digits.slice(3, 6), digits.slice(6, 8), digits.slice(8, 10)].filter(Boolean).join(' ');
+}
 
-  const hasErrors = Object.values(tasks).includes(null);
+function skipPhoneSeparator(event: KeyboardEvent<HTMLInputElement>) {
+  const input = event.currentTarget;
+  const caret = input.selectionStart;
+  if (caret === null || caret !== input.selectionEnd) return;
+  if (event.key === 'Backspace' && input.value[caret - 1] === ' ') input.setSelectionRange(caret - 1, caret - 1);
+  if (event.key === 'Delete' && input.value[caret] === ' ') input.setSelectionRange(caret + 1, caret + 1);
+}
+
+interface DuplicateCheck {
+  phone: string;
+  matches: { id: number; name: string }[] | null;
+}
+
+function NewLeadForm({ token, onCancel, onCreated }: { token: string; onCancel: () => void; onCreated: (lead: Lead) => void }) {
+  const [digits, setDigits] = useState('');
+  const [duplicateCheck, setDuplicateCheck] = useState<DuplicateCheck>();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const phone = /^9[0-9]{9}$/.test(digits) ? '+7' + digits : '';
+  const check = duplicateCheck?.phone === phone ? duplicateCheck : undefined;
+
+  useEffect(() => {
+    if (!phone) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const params = new URLSearchParams({ phone });
+    void requestDashboard<DuplicateCheck['matches']>('/api/leads/check-phone?' + params, token, { signal })
+      .then((matches) => { if (!signal.aborted) setDuplicateCheck({ phone, matches: matches ?? [] }); })
+      .catch(() => { if (!signal.aborted) setDuplicateCheck({ phone, matches: null }); });
+    return () => controller.abort();
+  }, [phone, token]);
+
+  function updatePhone(input: HTMLInputElement) {
+    const allDigits = input.value.replace(/\D/g, '');
+    const prefixLength = /^[78]9[0-9]{9}$/.test(allDigits) ? 1 : 0;
+    const next = allDigits.slice(prefixLength, prefixLength + 10);
+    if (next && !next.startsWith('9')) return;
+    const formatted = formatPhoneDigits(next);
+    if (formatted !== input.value) {
+      const before = input.value.slice(0, input.selectionStart ?? input.value.length).replace(/\D/g, '').length;
+      const caret = formatPhoneDigits(next.slice(0, Math.max(0, before - prefixLength))).length;
+      input.value = formatted;
+      input.setSelectionRange(caret, caret);
+    }
+    setDigits(next);
+  }
+
+  async function submitLead(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || !phone) return;
+    const form = new FormData(event.currentTarget);
+    setPending(true);
+    setError('');
+    try {
+      const result = await requestDashboard<{ data: Lead }>('/api/leads/manual', token, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: form.get('name'), phone, project: form.get('project'), source: form.get('source') }),
+      });
+      onCreated(result.data);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Не удалось создать заявку.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form className="dashboard-card-form dashboard-new-lead" aria-label="Новая заявка" onSubmit={submitLead}>
+      <label>Имя<input name="name" minLength={2} maxLength={20} autoFocus required disabled={pending} /></label>
+      <label>
+        Телефон
+        <span className="dashboard-phone-input">
+          <span aria-hidden="true">+7</span>
+          <input name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" pattern="9[0-9]{2} [0-9]{3} [0-9]{2} [0-9]{2}"
+            title="Введите 10 цифр, начиная с 9" value={formatPhoneDigits(digits)} onChange={(event) => updatePhone(event.currentTarget)}
+            onKeyDown={skipPhoneSeparator} required disabled={pending} />
+        </span>
+      </label>
+      <label>Проект<input name="project" maxLength={100} disabled={pending} /></label>
+      <label>
+        Источник
+        <select name="source" defaultValue="phone" disabled={pending}>
+          {Object.entries(manualSources).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
+      <div className="dashboard-duplicate" aria-live="polite">
+        {check?.matches === null && <p>Не удалось проверить номер телефона.</p>}
+        {check?.matches?.map(({ id, name }) => <p key={id}>Клиент с этим номером уже есть: заявка №{id} ({name})</p>)}
+      </div>
+      {error && <p className="dashboard-error dashboard-form-error" role="alert">{error}</p>}
+      <div className="dashboard-card-actions">
+        <button className="dashboard-button" type="submit" disabled={pending || !phone}>Создать заявку</button>
+        <button className="dashboard-button" type="button" disabled={pending} onClick={onCancel}>Отмена</button>
+      </div>
+    </form>
+  );
+}
+
+function UpcomingTasks({ tasks, now }: { tasks: UpcomingLeadTask[] | null | undefined; now: number }) {
 
   return (
     <section className="dashboard-panel" aria-labelledby="dashboard-tasks-heading">
       <div className="dashboard-panel-header">
         <h2 id="dashboard-tasks-heading">Ближайшие задачи</h2>
       </div>
-      {upcoming.length > 0 && (
+      {tasks && tasks.length > 0 && (
         <ul className="dashboard-list">
-          {upcoming.map(({ task, lead, deadline }) => {
+          {tasks.map((task) => {
+            const deadline = Date.parse(task.due_at);
             const overdue = deadline < now;
             const urgent = deadline - now < 24 * 60 * 60 * 1000;
             return (
               <li className={urgent ? 'dashboard-upcoming dashboard-upcoming-urgent' : 'dashboard-upcoming'} key={task.id}>
                 <strong className="dashboard-task-title">{task.text}</strong>
                 <div className="dashboard-task-meta">
-                  <span>#{lead.id} {lead.name}</span>
-                  <time dateTime={task.due_at ?? ''}>{formatDate(deadline, deadlineFormat)}</time>
+                  <span>#{task.lead_id} {task.lead_name}</span>
+                  <time dateTime={task.due_at}>{formatDate(deadline, deadlineFormat)}</time>
                   {overdue && <span className="dashboard-overdue">Просрочена</span>}
                 </div>
               </li>
@@ -431,24 +574,27 @@ function UpcomingTasks({ leads, tasks, loading, now }: {
           })}
         </ul>
       )}
-      {loading && <p className="dashboard-panel-message" role="status">Загружаем задачи…</p>}
-      {!loading && !hasErrors && upcoming.length === 0 && (
+      {tasks === undefined && <p className="dashboard-panel-message" role="status">Загружаем задачи…</p>}
+      {tasks?.length === 0 && (
         <p className="dashboard-panel-message">Незавершённых задач со сроком нет.</p>
       )}
-      {hasErrors && <p className="dashboard-panel-message dashboard-error" role="alert">Не удалось загрузить часть задач.</p>}
+      {tasks === null && <p className="dashboard-panel-message dashboard-error" role="alert">Не удалось загрузить задачи.</p>}
     </section>
   );
 }
 
 function DashboardOverview({ token, canManage, canDelete }: { token: string; canManage: boolean; canDelete: boolean }) {
-  const [leads, setLeads] = useState<Lead[] | null>(null);
-  const [tasks, setTasks] = useState<TasksByLead>({});
-  const [tasksLoading, setTasksLoading] = useState(canManage);
-  const [loadError, setLoadError] = useState(false);
-  const [filter, setFilter] = useState<LeadStatus | null>(null);
+  const [page, setPage] = useState<LeadPage | null>(null);
+  const [query, setQuery] = useState<LeadListQuery>({ text: '', status: null, offset: 0 });
+  const [summary, setSummary] = useState<DashboardSummary | null>();
+  const [summaryRevision, setSummaryRevision] = useState(0);
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState<number | null>(null);
+  const [showNewLead, setShowNewLead] = useState(false);
+  const [createdId, setCreatedId] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now);
+  const today = dayFormat.format(now);
+  const filter = query.status;
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -456,85 +602,103 @@ function DashboardOverview({ token, canManage, canDelete }: { token: string; can
   }, []);
 
   useEffect(() => {
+    const text = search.trim();
+    const timer = window.setTimeout(() => {
+      setQuery((current) => current.text === text ? current : { text, status: null, offset: 0 });
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-
-    async function load() {
-      const received = await requestDashboard<Lead[] | null>('/api/leads', token, { signal });
-      if (signal.aborted) return;
-      const list = received ?? [];
-      setLeads(canManage ? list : list.filter((lead) => lead.status === 'done'));
-
-      if (canManage) {
-        for (let index = 0; index < list.length; index += 6) {
-          const entries = await Promise.all(list.slice(index, index + 6).map(async (lead) => {
-            try {
-              const data = await requestDashboard<LeadTask[] | null>('/api/tasks?lead_id=' + lead.id, token, { signal });
-              return [lead.id, data ?? []] as const;
-            } catch {
-              return [lead.id, null] as const;
-            }
-          }));
-          if (signal.aborted) return;
-          setTasks((previous) => ({ ...previous, ...Object.fromEntries(entries) }));
-        }
-        setTasksLoading(false);
-      }
-    }
-
-    void load().catch(() => {
-      if (!signal.aborted) setLoadError(true);
-    });
+    void requestDashboard<DashboardSummary>('/api/leads?view=overview', token, { signal })
+      .then((data) => { if (!signal.aborted) setSummary(data); })
+      .catch(() => { if (!signal.aborted) setSummary(null); });
     return () => controller.abort();
-  }, [canManage, token]);
+  }, [today, summaryRevision, token]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const params = new URLSearchParams({ limit: String(leadPageSize + 1), offset: String(query.offset) });
+    if (query.text) params.set('q', query.text);
+    if (query.status) params.set('status', query.status);
+    void requestDashboard<Lead[] | null>('/api/leads?' + params, token, { signal })
+      .then((received) => {
+        if (signal.aborted) return;
+        const rows = received ?? [];
+        setPage((previous) => {
+          const existing = query.offset > 0 ? previous?.leads ?? [] : [];
+          const ids = new Set(existing.map((lead) => lead.id));
+          const batch = rows.slice(0, leadPageSize).filter((lead) => !ids.has(lead.id));
+          return { query, leads: [...existing, ...batch], hasMore: rows.length > leadPageSize, error: false };
+        });
+      })
+      .catch(() => {
+        if (signal.aborted) return;
+        setPage((previous) => ({ query, leads: query.offset > 0 ? previous?.leads ?? [] : [], hasMore: false, error: true }));
+      });
+    return () => controller.abort();
+  }, [query, token]);
+
+  function setFilter(status: LeadStatus | null) {
+    setSearch('');
+    setQuery({ text: '', status, offset: 0 });
+  }
+
+  function refreshLeads() {
+    setQuery((current) => ({ ...current, offset: 0 }));
+    setSummaryRevision((revision) => revision + 1);
+  }
 
   function updateLead(updated: Lead) {
-    setLeads((current) => current?.map((lead) => lead.id === updated.id ? updated : lead) ?? null);
+    setPage((current) => current && { ...current, leads: current.leads.map((lead) => lead.id === updated.id ? updated : lead) });
+    refreshLeads();
   }
 
   function removeLead(id: number) {
-    setLeads((current) => current?.filter((lead) => lead.id !== id) ?? null);
+    setPage((current) => current && { ...current, leads: current.leads.filter((lead) => lead.id !== id) });
     setExpanded((current) => current === id ? null : current);
+    setCreatedId((current) => current === id ? null : current);
+    refreshLeads();
   }
 
-  if (loadError) return <p className="dashboard-message dashboard-error" role="alert">Не удалось загрузить заявки.</p>;
-  if (leads === null) return <p className="dashboard-message" role="status">Загружаем заявки…</p>;
-
-  const counts: Record<LeadStatus, number> = { new: 0, contacted: 0, estimate: 0, contract: 0, building: 0, done: 0 };
-  for (const lead of leads) {
-    if (isLeadStatus(lead.status)) counts[lead.status]++;
+  function handleCreated(lead: Lead) {
+    setCreatedId(lead.id);
+    setShowNewLead(false);
+    setFilter(null);
+    setSummaryRevision((revision) => revision + 1);
   }
-  const today = dayFormat.format(now);
-  const metrics = [
-    { label: 'Всего заявок', value: leads.length },
-    { label: 'Новых сегодня', value: leads.filter((lead) => formatDate(leadTime(lead)) === today).length },
+
+  const currentPage = page?.query.status === query.status && page.query.text === query.text ? page : null;
+  const leads = currentPage?.leads ?? [];
+  const loading = currentPage?.query !== query;
+  const counts = { new: 0, contacted: 0, estimate: 0, contract: 0, building: 0, done: 0, ...summary?.statuses };
+  const metrics = summary && [
+    { label: 'Всего заявок', value: summary.total },
+    { label: 'Новых сегодня', value: summary.today },
     { label: 'В работе', value: counts.contacted + counts.estimate + counts.contract + counts.building },
     { label: 'Завершено', value: counts.done },
   ];
   const maximum = Math.max(1, ...Object.values(counts));
-  const query = search.trim().toLocaleLowerCase('ru-RU');
-  const matching = leads.filter((lead) => {
-    if (canManage) return filter === null || lead.status === filter;
-    return !query || ('#' + lead.id + ' ' + lead.name + ' ' + lead.phone + ' ' + (lead.project ?? ''))
-      .toLocaleLowerCase('ru-RU').includes(query);
-  });
-  const latest = matching.toSorted((first, second) =>
-    Number(second.pinned) - Number(first.pinned) ||
-    (leadTime(second) || 0) - (leadTime(first) || 0) || second.id - first.id,
-  ).slice(0, 20);
 
   return (
     <>
-      <section aria-label="Сводка по заявкам">
-        <dl className="dashboard-metrics">
-          {metrics.map(({ label, value }) => (
-            <div className="dashboard-metric" key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      {metrics && (
+        <section aria-label="Сводка по заявкам">
+          <dl className="dashboard-metrics">
+            {metrics.map(({ label, value }) => (
+              <div className="dashboard-metric" key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      {summary === undefined && <p className="dashboard-message" role="status">Загружаем сводку…</p>}
+      {summary === null && <p className="dashboard-message dashboard-error" role="alert">Не удалось загрузить сводку.</p>}
 
       {canManage && (
         <section className="dashboard-funnel" aria-labelledby="dashboard-funnel-heading">
@@ -572,21 +736,21 @@ function DashboardOverview({ token, canManage, canDelete }: { token: string; can
           <div className="dashboard-panel-header">
             <h2 id="dashboard-leads-heading">{canManage ? 'Заявки' : 'Завершённые заявки'}</h2>
             {canManage && filter && <StatusBadge status={filter} />}
-            {!canManage && (
-              <input
-                className="dashboard-search"
-                type="search"
-                placeholder="Поиск по заявкам"
-                aria-label="Поиск по завершённым заявкам"
-                value={search}
-                onChange={(event) => setSearch(event.currentTarget.value)}
-              />
+            {canManage && !showNewLead && (
+              <button type="button" className="dashboard-button" onClick={() => { setCreatedId(null); setShowNewLead(true); }}>Новая заявка</button>
             )}
           </div>
-          {latest.length === 0 && <p className="dashboard-panel-message">Заявок нет.</p>}
-          {latest.length > 0 && (
+          {showNewLead && <NewLeadForm token={token} onCancel={() => setShowNewLead(false)} onCreated={handleCreated} />}
+          {createdId !== null && <p className="dashboard-panel-message" role="status">Заявка №{createdId} создана.</p>}
+          <div className="dashboard-list-tools">
+            <input className="dashboard-search" type="search" placeholder="Имя или телефон" aria-label="Поиск по заявкам" maxLength={100}
+              value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
+          </div>
+          {loading && leads.length === 0 && <p className="dashboard-panel-message" role="status">Загружаем заявки…</p>}
+          {!loading && !currentPage?.error && leads.length === 0 && <p className="dashboard-panel-message">Заявок нет.</p>}
+          {leads.length > 0 && (
             <ul className="dashboard-list">
-              {latest.map((lead) => {
+              {leads.map((lead) => {
                 const isExpanded = expanded === lead.id;
                 return (
                   <li className="dashboard-lead" key={lead.id}>
@@ -603,7 +767,10 @@ function DashboardOverview({ token, canManage, canDelete }: { token: string; can
                         <span>{lead.phone}</span>
                         {lead.pinned && <span className="dashboard-pin-label">Закреплена</span>}
                       </span>
-                      <span className="dashboard-lead-project">{lead.project}</span>
+                      <span className="dashboard-lead-project">
+                        {lead.project && <span>{lead.project}</span>}
+                        <span className="dashboard-lead-source">{sourceLabel(lead.source)}</span>
+                      </span>
                       <span className="dashboard-lead-status"><StatusBadge status={lead.status} /></span>
                       <span className="dashboard-lead-date">{formatDate(leadTime(lead))}</span>
                     </button>
@@ -613,7 +780,6 @@ function DashboardOverview({ token, canManage, canDelete }: { token: string; can
                         token={token}
                         canManage={canManage}
                         canDelete={canDelete}
-                        tasks={tasks[lead.id]}
                         onUpdated={updateLead}
                         onDeleted={removeLead}
                       />
@@ -623,11 +789,22 @@ function DashboardOverview({ token, canManage, canDelete }: { token: string; can
               })}
             </ul>
           )}
-          {matching.length > latest.length && (
-            <p className="dashboard-panel-message">Показано {latest.length} из {matching.length}</p>
+          {currentPage?.hasMore && (
+            <div className="dashboard-list-footer">
+              <button type="button" className="dashboard-button" disabled={loading}
+                onClick={() => setQuery((current) => ({ ...current, offset: current.offset + leadPageSize }))}>
+                {loading ? 'Загружаем…' : 'Показать ещё'}
+              </button>
+            </div>
+          )}
+          {!loading && currentPage?.error && (
+            <div className="dashboard-list-footer">
+              <p className="dashboard-error" role="alert">Не удалось загрузить заявки.</p>
+              <button type="button" className="dashboard-button" onClick={() => setQuery((current) => ({ ...current }))}>Повторить</button>
+            </div>
           )}
         </section>
-        {canManage && <UpcomingTasks leads={leads} tasks={tasks} loading={tasksLoading} now={now} />}
+        {canManage && <UpcomingTasks tasks={summary === null ? null : summary?.upcoming} now={now} />}
       </div>
     </>
   );
