@@ -19,14 +19,15 @@ type LeadAttribution struct {
 
 type Lead struct {
 	LeadAttribution
-	ID        int       `json:"id"`
-	Name      string    `json:"name"`
-	Phone     string    `json:"phone"`
-	Project   string    `json:"project,omitempty"`
-	Status    string    `json:"status"`
-	Source    string    `json:"source"`
-	Pinned    bool      `json:"pinned"`
-	CreatedAt time.Time `json:"time"`
+	ID        int        `json:"id"`
+	Name      string     `json:"name"`
+	Phone     string     `json:"phone"`
+	Project   string     `json:"project,omitempty"`
+	Status    string     `json:"status"`
+	Source    string     `json:"source"`
+	Pinned    bool       `json:"pinned"`
+	CreatedAt time.Time  `json:"time"`
+	ConsentAt *time.Time `json:"-"`
 }
 
 var (

@@ -1,0 +1,6 @@
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS consent_at TIMESTAMP;
+
+COMMIT;

@@ -90,11 +90,11 @@ func insertLead(ctx context.Context, conn interface {
 }, lead models.Lead) (models.Lead, error) {
 	return scanLead(conn.QueryRow(ctx, `
         INSERT INTO leads (name, phone, created_at, project, source, status,
-            utm_source, utm_medium, utm_campaign, utm_content, utm_term, yclid, referrer, landing_page)
+            utm_source, utm_medium, utm_campaign, utm_content, utm_term, yclid, referrer, landing_page, consent_at)
         VALUES ($1, $2, $3, NULLIF($4, ''), $5, 'new', NULLIF($6, ''), NULLIF($7, ''),
-            NULLIF($8, ''), NULLIF($9, ''), NULLIF($10, ''), NULLIF($11, ''), NULLIF($12, ''), NULLIF($13, ''))
+            NULLIF($8, ''), NULLIF($9, ''), NULLIF($10, ''), NULLIF($11, ''), NULLIF($12, ''), NULLIF($13, ''), $14)
         RETURNING `+leadColumns, lead.Name, lead.Phone, lead.CreatedAt, lead.Project, lead.Source,
-		lead.UTMSource, lead.UTMMedium, lead.UTMCampaign, lead.UTMContent, lead.UTMTerm, lead.YCLID, lead.Referrer, lead.LandingPage))
+		lead.UTMSource, lead.UTMMedium, lead.UTMCampaign, lead.UTMContent, lead.UTMTerm, lead.YCLID, lead.Referrer, lead.LandingPage, lead.ConsentAt))
 }
 
 func (db *PostgresDB) Create(ctx context.Context, lead models.Lead) (int, error) {

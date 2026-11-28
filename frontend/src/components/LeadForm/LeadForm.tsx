@@ -1,10 +1,13 @@
-import { useState, type FormEvent, type ChangeEvent } from 'react';
+import { useId, useState, type FormEvent, type ChangeEvent } from 'react';
 import { submitLead } from '../../api/leads';
 import './LeadForm.css';
 
 const LeadForm = ({ project }: { project: string }) => {
   const [formData, setFormData] = useState({ name: '', phone: '' });
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const consentId = useId();
+  const [consent, setConsent] = useState(false);
+  const [consentError, setConsentError] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{name?: string, phone?: string}>({});
 
   const handleNameChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -61,7 +64,9 @@ const LeadForm = ({ project }: { project: string }) => {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     
-    if (!validateForm()) return;
+    const valid = validateForm();
+    setConsentError(!consent);
+    if (!valid || !consent || status === 'loading') return;
 
     setStatus('loading');
     
@@ -73,11 +78,13 @@ const LeadForm = ({ project }: { project: string }) => {
         name: formData.name,
         phone: cleanPhone,
         project,
+        consent: true,
       });
       setStatus('success');
+      setConsent(false);
       setFormData({ name: '', phone: '' });
       setFieldErrors({});
-    } catch (err) {
+    } catch {
       setStatus('error');
     }
   };
@@ -121,6 +128,39 @@ const LeadForm = ({ project }: { project: string }) => {
                   />
                 </div>
                 {fieldErrors.phone && <span className="field-error-text">{fieldErrors.phone}</span>}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '9px', marginBottom: '10px', textAlign: 'left' }}>
+                <input
+                  id={consentId}
+                  type="checkbox"
+                  required
+                  checked={consent}
+                  aria-labelledby={consentId + '-label'}
+                  aria-invalid={consentError || undefined}
+                  aria-describedby={consentError ? consentId + '-error' : undefined}
+                  onChange={(event) => {
+                    setConsent(event.target.checked);
+                    if (event.target.checked) setConsentError(false);
+                  }}
+                  style={{ flex: 'none', width: '17px', height: '17px', margin: '2px 0 0', padding: 0, accentColor: 'var(--accent-color)', outline: 'revert', cursor: 'pointer' }}
+                />
+                <div style={{ fontSize: '0.875rem', lineHeight: 1.45 }}>
+                  <div id={consentId + '-label'}>
+                    <label htmlFor={consentId}>Я согласен на </label>
+                    <a href="/consent" target="_blank" rel="noopener" style={{ color: 'inherit', textDecoration: 'underline' }}>
+                      обработку персональных данных
+                    </a>
+                  </div>
+                  <a href="/privacy" target="_blank" rel="noopener" style={{ display: 'inline-block', marginTop: '5px', color: 'rgba(255, 255, 255, 0.78)', fontSize: '0.78rem', textDecoration: 'underline' }}>
+                    Политика конфиденциальности
+                  </a>
+                  {consentError && (
+                    <div id={consentId + '-error'} className="field-error-text" role="alert">
+                      Отметьте согласие на обработку персональных данных.
+                    </div>
+                  )}
+                </div>
               </div>
 
               <button 

@@ -14,10 +14,15 @@ import Contacts from './components/Contacts/Contacts';
 import PrivateRoute from './components/PrivateRoute';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
+import Privacy from './pages/Privacy';
+import Consent from './pages/Consent';
 
 function App() {
   const [leadProject, setLeadProject] = useState('');
   const path = window.location.pathname.replace(/\/+$/, '');
+
+  if (path === '/privacy') return <Privacy />;
+  if (path === '/consent') return <Consent />;
 
   if (path === '/login') {
     return <Login />;

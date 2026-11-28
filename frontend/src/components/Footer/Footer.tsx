@@ -13,6 +13,9 @@ const Footer = () => {
       <div onClick={scrollToTop} className="logo-wrapper" aria-label="Домобетон Главная">
           <Logo />
         </div>
+        <a href="/privacy" style={{ color: 'var(--accent-color)', fontSize: '0.875rem', textDecoration: 'underline' }}>
+          Политика конфиденциальности
+        </a>
         <div className="footer-copyright">
           &copy; 2026 ДОМОБЕТОН. Все права защищены.
         </div>

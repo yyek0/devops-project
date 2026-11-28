@@ -101,9 +101,14 @@ func (h *Handlers) HandleCreateLead(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		models.Lead
 		Message json.RawMessage `json:"message"`
+		Consent bool            `json:"consent"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+	if err := decodeJSONBody(r, &input); err != nil {
 		h.respondWithError(w, "Не удалось сохранить заявку", http.StatusBadRequest, err)
+		return
+	}
+	if !input.Consent {
+		h.respondWithError(w, "Подтвердите согласие на обработку персональных данных", http.StatusBadRequest, errors.New("lead consent missing"))
 		return
 	}
 	lead := input.Lead
@@ -144,6 +149,7 @@ func (h *Handlers) HandleCreateLead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lead.CreatedAt = time.Now().UTC()
+	lead.ConsentAt = &lead.CreatedAt
 
 	id, err := h.Database.Create(r.Context(), lead)
 	if err != nil {
@@ -193,7 +199,9 @@ func (h *Handlers) HandleCreateLead(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if resp.StatusCode != http.StatusOK {
-				h.Logger.Warn("sheets: неожиданный статус", zap.Int("status", resp.StatusCode))
+				h.Logger.Warn("sheets: неожиданный статус", zap.Int("lead_id", lead.ID), zap.Int("status", resp.StatusCode))
+			} else {
+				h.Logger.Info("sheets: получен успешный ответ", zap.Int("lead_id", lead.ID))
 			}
 			if err := resp.Body.Close(); err != nil {
 				h.Logger.Warn("sheets: не удалось закрыть ответ", zap.Error(err))

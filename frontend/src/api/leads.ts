@@ -1,7 +1,7 @@
 import type { ILead } from '../types';
 import { getAttribution } from '../utils/utm';
 
-export const submitLead = async (leadData: ILead) => {
+export const submitLead = async (leadData: ILead & { consent: true }) => {
   try {
     const response = await fetch(`/api/leads`, {
       method: 'POST',
