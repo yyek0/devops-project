@@ -59,8 +59,22 @@ const deadlineFormat = new Intl.DateTimeFormat('ru-RU', {
 });
 
 interface DashboardUser {
+  id: number;
   name: string;
   role: string;
+}
+
+interface ManagedUser extends DashboardUser {
+  phone: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+interface UserInvite {
+  id: number;
+  role: string;
+  link: string;
+  expires_at: string;
 }
 
 interface Lead {
@@ -810,9 +824,206 @@ function DashboardOverview({ token, canManage, canDelete }: { token: string; can
   );
 }
 
+function CopyValue({ value }: { value: string }) {
+  const [message, setMessage] = useState('');
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setMessage('Скопировано.');
+    } catch {
+      setMessage('Выделите и скопируйте текст вручную.');
+    }
+  }
+
+  return (
+    <>
+      <button className="dashboard-button" type="button" onClick={() => void copy()}>Скопировать</button>
+      {message && <span className="dashboard-help" role="status">{message}</span>}
+    </>
+  );
+}
+
+function UsersPanel({ token, currentUserId, onCurrentUserChanged }: {
+  token: string;
+  currentUserId: number;
+  onCurrentUserChanged: (user: ManagedUser) => void;
+}) {
+  const [users, setUsers] = useState<ManagedUser[] | null>();
+  const [invites, setInvites] = useState<UserInvite[] | null>();
+  const [inviteRole, setInviteRole] = useState('manager');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [resetUser, setResetUser] = useState<ManagedUser | null>(null);
+  const [password, setPassword] = useState('');
+  const [resetError, setResetError] = useState('');
+  const passwordDialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void requestDashboard<ManagedUser[]>('/api/users', token, { signal })
+      .then((items) => { if (!signal.aborted) setUsers(items); })
+      .catch(() => { if (!signal.aborted) setUsers(null); });
+    void requestDashboard<UserInvite[]>('/api/invites', token, { signal })
+      .then((items) => { if (!signal.aborted) setInvites(items); })
+      .catch(() => { if (!signal.aborted) setInvites(null); });
+    return () => controller.abort();
+  }, [token]);
+
+  async function mutate(action: () => Promise<void>, showError = setError) {
+    if (busy) return;
+    setBusy(true);
+    showError('');
+    try {
+      await action();
+    } catch (failure) {
+      showError(failure instanceof Error ? failure.message : 'Не удалось выполнить запрос.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function updateUser(id: number, patch: Partial<Pick<ManagedUser, 'role' | 'is_active'>>) {
+    void mutate(async () => {
+      const updated = await requestDashboard<ManagedUser>('/api/users?id=' + id, token, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      setUsers((current) => current?.map((user) => user.id === updated.id ? updated : user));
+      if (updated.id === currentUserId) onCurrentUserChanged(updated);
+    });
+  }
+
+  function createInvite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void mutate(async () => {
+      const invite = await requestDashboard<UserInvite>('/api/invites', token, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: inviteRole }),
+      });
+      setInvites((current) => [invite, ...(current ?? [])]);
+    });
+  }
+
+  function revokeInvite(id: number) {
+    void mutate(async () => {
+      await requestDashboard('/api/invites?id=' + id, token, { method: 'DELETE' });
+      setInvites((current) => current?.filter((invite) => invite.id !== id));
+    });
+  }
+
+  function resetPassword(id: number) {
+    void mutate(async () => {
+      const result = await requestDashboard<{ password: string }>('/api/users/reset-password?id=' + id, token, { method: 'POST' });
+      setPassword(result.password);
+    }, setResetError);
+  }
+
+  const roles = Object.entries(roleLabels);
+
+  return (
+    <>
+      {error && <p className="dashboard-message dashboard-error" role="alert">{error}</p>}
+      <section className="dashboard-panel" aria-labelledby="dashboard-users-heading">
+        <div className="dashboard-panel-header"><h2 id="dashboard-users-heading">Пользователи</h2></div>
+        {users === undefined && <p className="dashboard-panel-message" role="status">Загружаем пользователей…</p>}
+        {users === null && <p className="dashboard-panel-message dashboard-error" role="alert">Не удалось загрузить пользователей.</p>}
+        {users && (
+          <ul className="dashboard-list">
+            {users.map((user) => (
+              <li className="dashboard-user-row" key={user.id}>
+                <div className="dashboard-user-info">
+                  <strong>{user.name || 'Пользователь #' + user.id}</strong>
+                  <span>{user.phone}</span>
+                  <time dateTime={user.created_at}>{formatDate(Date.parse(user.created_at))}</time>
+                </div>
+                <label className="dashboard-admin-field">
+                  Роль
+                  <select value={user.role} disabled={busy} onChange={(event) => updateUser(user.id, { role: event.currentTarget.value })}>
+                    {!Object.hasOwn(roleLabels, user.role) && <option value={user.role}>{user.role}</option>}
+                    {roles.map(([role, label]) => <option key={role} value={role}>{label}</option>)}
+                  </select>
+                </label>
+                <span className="dashboard-user-state" data-active={user.is_active}>{user.is_active ? 'Активен' : 'Заблокирован'}</span>
+                <div className="dashboard-admin-actions">
+                  <button className="dashboard-button" type="button" disabled={busy || user.id === currentUserId}
+                    onClick={() => updateUser(user.id, { is_active: !user.is_active })}>
+                    {user.is_active ? 'Заблокировать' : 'Разблокировать'}
+                  </button>
+                  <button className="dashboard-button" type="button" disabled={busy}
+                    onClick={() => { setResetUser(user); passwordDialog.current?.showModal(); }}>
+                    Сбросить пароль
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section className="dashboard-panel" aria-labelledby="dashboard-invites-heading">
+        <div className="dashboard-panel-header"><h2 id="dashboard-invites-heading">Приглашения</h2></div>
+        <form className="dashboard-invite-form" onSubmit={createInvite}>
+          <label className="dashboard-admin-field">
+            Роль для приглашения
+            <select value={inviteRole} disabled={busy} onChange={(event) => setInviteRole(event.currentTarget.value)}>
+              {roles.map(([role, label]) => <option key={role} value={role}>{label}</option>)}
+            </select>
+          </label>
+          <button className="dashboard-button" type="submit" disabled={busy}>Создать приглашение</button>
+        </form>
+        {invites === undefined && <p className="dashboard-panel-message" role="status">Загружаем приглашения…</p>}
+        {invites === null && <p className="dashboard-panel-message dashboard-error" role="alert">Не удалось загрузить приглашения.</p>}
+        {invites?.length === 0 && <p className="dashboard-panel-message">Активных приглашений нет.</p>}
+        {invites && invites.length > 0 && (
+          <ul className="dashboard-list">
+            {invites.map((invite) => (
+              <li className="dashboard-invite-row" key={invite.id}>
+                <div className="dashboard-user-info">
+                  <strong>{roleLabels[invite.role] ?? invite.role}</strong>
+                  <a href={invite.link}>{invite.link}</a>
+                  <span>Действует до <time dateTime={invite.expires_at}>{formatDate(Date.parse(invite.expires_at), deadlineFormat)}</time></span>
+                </div>
+                <div className="dashboard-admin-actions">
+                  <CopyValue value={invite.link} />
+                  <button className="dashboard-button dashboard-button-danger" type="button" disabled={busy} onClick={() => revokeInvite(invite.id)}>Отозвать</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <dialog className="dashboard-delete-dialog" ref={passwordDialog} aria-labelledby="dashboard-password-heading"
+        onCancel={(event) => { if (busy) event.preventDefault(); }}
+        onClose={() => { setPassword(''); setResetError(''); setResetUser(null); }}>
+        <h3 id="dashboard-password-heading">{password ? 'Временный пароль' : 'Сбросить пароль?'}</h3>
+        {password ? (
+          <>
+            <p><code className="dashboard-temporary-password">{password}</code></p>
+            <p className="dashboard-help">Скопируйте пароль перед закрытием окна.</p>
+            <div className="dashboard-card-actions"><CopyValue value={password} /></div>
+          </>
+        ) : <p>{resetUser?.name || resetUser?.phone}. После сброса прежний пароль перестанет действовать.</p>}
+        {resetError && <p className="dashboard-error" role="alert">{resetError}</p>}
+        <div className="dashboard-card-actions">
+          <button className="dashboard-button" type="button" autoFocus disabled={busy} onClick={() => passwordDialog.current?.close()}>
+            {password ? 'Закрыть' : 'Отмена'}
+          </button>
+          {!password && resetUser && (
+            <button className="dashboard-button dashboard-button-danger" type="button" disabled={busy} onClick={() => resetPassword(resetUser.id)}>Сбросить пароль</button>
+          )}
+        </div>
+      </dialog>
+    </>
+  );
+}
+
 export default function Dashboard() {
   const [user, setUser] = useState<DashboardUser | null>(null);
   const [error, setError] = useState(false);
+  const [section, setSection] = useState<'leads' | 'users'>('leads');
   const token = window.localStorage.getItem('token');
 
   useEffect(() => {
@@ -820,18 +1031,27 @@ export default function Dashboard() {
       leaveDashboard();
       return;
     }
-    const controller = new AbortController();
-    const { signal } = controller;
-
-    void requestDashboard<DashboardUser>('/api/users/me', token, { signal })
-      .then((profile) => { if (!signal.aborted) setUser(profile); })
-      .catch(() => { if (!signal.aborted) setError(true); });
-
-    return () => controller.abort();
+    let controller: AbortController | undefined;
+    function loadProfile() {
+      if (!token) return;
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+      void requestDashboard<DashboardUser>('/api/users/me', token, { signal })
+        .then((profile) => { if (!signal.aborted) { setUser(profile); setError(false); } })
+        .catch(() => { if (!signal.aborted) setError(true); });
+    }
+    loadProfile();
+    window.addEventListener('focus', loadProfile);
+    return () => {
+      controller?.abort();
+      window.removeEventListener('focus', loadProfile);
+    };
   }, [token]);
 
   const canManage = user?.role === 'admin' || user?.role === 'manager';
   const canView = canManage || user?.role === 'accountant';
+  const viewUsers = user?.role === 'admin' && section === 'users';
 
   return (
     <div className="dashboard">
@@ -856,9 +1076,17 @@ export default function Dashboard() {
         </div>
       </header>
       <main className="dashboard-container dashboard-content">
+        {user?.role === 'admin' && (
+          <nav className="dashboard-section-tabs" aria-label="Разделы дашборда">
+            <button className="dashboard-button" type="button" aria-pressed={!viewUsers} onClick={() => setSection('leads')}>Заявки</button>
+            <button className="dashboard-button" type="button" aria-pressed={viewUsers} onClick={() => setSection('users')}>Пользователи</button>
+          </nav>
+        )}
         {!user && !error && <p className="dashboard-message" role="status">Загружаем профиль…</p>}
         {error && <p className="dashboard-message dashboard-error" role="alert">Не удалось загрузить профиль.</p>}
-        {user && token && canView && <DashboardOverview token={token} canManage={canManage} canDelete={user.role === 'admin'} />}
+        {user && token && canView && (viewUsers
+          ? <UsersPanel token={token} currentUserId={user.id} onCurrentUserChanged={setUser} />
+          : <DashboardOverview token={token} canManage={canManage} canDelete={user.role === 'admin'} />)}
         {user?.role === 'referral' && <p className="dashboard-message">Личный кабинет партнёра — скоро</p>}
         {user && !canView && user.role !== 'referral' && (
           <p className="dashboard-message">Дашборд недоступен для этой роли.</p>

@@ -132,7 +132,7 @@ func parseLeadQuery(values url.Values, completedOnly bool) (models.LeadQuery, er
 
 func (h *Handlers) HandleGetAllLeads(w http.ResponseWriter, r *http.Request) {
 	values := r.URL.Query()
-	completedOnly := authenticatedIdentity(r).role == "accountant"
+	completedOnly := authenticatedIdentity(r).Role == "accountant"
 	if values.Get("view") == "overview" {
 		now := time.Now().In(dashboardTimeZone)
 		midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, dashboardTimeZone)

@@ -70,7 +70,7 @@ func (h *Handlers) HandleGetTasks(w http.ResponseWriter, r *http.Request) {
 		h.respondWithError(w, "Неверный ID заявки", http.StatusBadRequest, err)
 		return
 	}
-	if authenticatedIdentity(r).role == "accountant" {
+	if authenticatedIdentity(r).Role == "accountant" {
 		lead, err := h.Database.Get(r.Context(), leadID)
 		if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, database.ErrLeadNotFound) {
 			h.respondWithError(w, "Заявка не найдена", http.StatusNotFound, err)

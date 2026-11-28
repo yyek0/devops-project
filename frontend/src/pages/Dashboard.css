@@ -516,6 +516,84 @@
   cursor: pointer;
 }
 
+.dashboard-section-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dashboard-section-tabs [aria-pressed='true'] {
+  border-color: var(--emerald-color);
+  color: var(--emerald-color);
+  font-weight: 600;
+}
+
+.dashboard-user-row,
+.dashboard-invite-row {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.dashboard-user-row { grid-template-columns: minmax(0, 1fr) minmax(9em, 0.6fr) minmax(0, 0.55fr) minmax(0, 1.2fr); }
+.dashboard-invite-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+
+.dashboard-user-info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-user-info > span,
+.dashboard-user-info > time,
+.dashboard-user-state,
+.dashboard-admin-field {
+  color: var(--dashboard-muted);
+  font-size: 0.875rem;
+}
+
+.dashboard-user-info a,
+.dashboard-user-state[data-active='true'] { color: var(--emerald-color); }
+
+.dashboard-admin-field {
+  display: grid;
+  gap: 4px;
+}
+
+.dashboard-admin-field select {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--dashboard-border);
+  border-radius: 6px;
+  background: var(--surface-color);
+  color: var(--primary-color);
+}
+
+.dashboard-admin-actions,
+.dashboard-invite-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.dashboard-invite-form {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--dashboard-border);
+}
+
+.dashboard-temporary-password {
+  padding: 6px 8px;
+  border: 1px solid var(--dashboard-border);
+  border-radius: 6px;
+  background: var(--bg-color);
+  font-size: 1.125rem;
+  user-select: all;
+}
+
 .dashboard .dashboard-detail-heading {
   margin-top: 20px;
   font-size: 1rem;
@@ -587,6 +665,11 @@
   }
 
   .dashboard-new-lead { grid-template-columns: minmax(0, 1fr); }
+
+  .dashboard-user-row { grid-template-columns: minmax(0, 1fr) max-content; }
+  .dashboard-user-row .dashboard-admin-field { grid-area: 2 / 1 / auto / -1; }
+  .dashboard-user-row .dashboard-admin-actions { grid-column: 1 / -1; }
+  .dashboard-invite-row { grid-template-columns: minmax(0, 1fr); }
 
   .dashboard-stages {
     grid-template-columns: none;

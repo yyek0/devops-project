@@ -270,7 +270,7 @@ func (h *Handlers) HandleGetLead(w http.ResponseWriter, r *http.Request) {
 		h.respondWithError(w, "Заявка не найдена", http.StatusNotFound, err)
 		return
 	}
-	if authenticatedIdentity(r).role == "accountant" && lead.Status != "done" {
+	if authenticatedIdentity(r).Role == "accountant" && lead.Status != "done" {
 		h.respondWithError(w, "Заявка не найдена", http.StatusNotFound, database.ErrLeadNotFound)
 		return
 	}

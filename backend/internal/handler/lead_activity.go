@@ -73,7 +73,7 @@ func (h *Handlers) HandleGetLeadComments(w http.ResponseWriter, r *http.Request)
 		h.respondWithError(w, "Неверный ID заявки", http.StatusBadRequest, err)
 		return
 	}
-	comments, err := h.Database.GetLeadComments(r.Context(), id, authenticatedIdentity(r).role == "accountant")
+	comments, err := h.Database.GetLeadComments(r.Context(), id, authenticatedIdentity(r).Role == "accountant")
 	h.respondLeadActivity(w, err, "Не удалось получить комментарии", http.StatusOK, comments)
 }
 
@@ -106,7 +106,7 @@ func (h *Handlers) HandleGetLeadEvents(w http.ResponseWriter, r *http.Request) {
 		h.respondWithError(w, "Неверный ID заявки", http.StatusBadRequest, err)
 		return
 	}
-	events, err := h.Database.GetLeadEvents(r.Context(), id, authenticatedIdentity(r).role == "accountant")
+	events, err := h.Database.GetLeadEvents(r.Context(), id, authenticatedIdentity(r).Role == "accountant")
 	h.respondLeadActivity(w, err, "Не удалось получить историю", http.StatusOK, events)
 }
 

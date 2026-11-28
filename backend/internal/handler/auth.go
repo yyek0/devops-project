@@ -27,9 +27,7 @@ type authClaims struct {
 type authIdentityKey struct{}
 
 type authIdentity struct {
-	userID int
-	role   string
-	name   string
+	models.User
 }
 
 func authenticatedIdentity(r *http.Request) authIdentity {
@@ -38,14 +36,27 @@ func authenticatedIdentity(r *http.Request) authIdentity {
 }
 
 func (identity authIdentity) leadActor() models.LeadActor {
-	if identity.userID == 0 {
-		return models.LeadActor{Name: identity.name}
+	if identity.ID == 0 {
+		return models.LeadActor{Name: identity.Name}
 	}
-	name := strings.TrimSpace(identity.name)
+	name := strings.TrimSpace(identity.Name)
 	if name == "" {
-		name = fmt.Sprintf("Пользователь #%d", identity.userID)
+		name = fmt.Sprintf("Пользователь #%d", identity.ID)
 	}
-	return models.LeadActor{UserID: &identity.userID, Name: name}
+	return models.LeadActor{UserID: &identity.ID, Name: name}
+}
+
+func registrationPhone(value string) string {
+	digits := phoneDigits(value)
+	explicitPrefix := strings.HasPrefix(strings.TrimSpace(value), "+")
+	switch {
+	case len(digits) == 10 && !explicitPrefix:
+		return "+7" + digits
+	case len(digits) == 11 && (digits[0] == '7' || (digits[0] == '8' && !explicitPrefix)):
+		return "+7" + digits[1:]
+	default:
+		return ""
+	}
 }
 
 func (h *Handlers) HandleRegister(w http.ResponseWriter, r *http.Request) {
@@ -61,11 +72,10 @@ func (h *Handlers) HandleRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := strings.TrimSpace(input.Name)
-	phone := strings.TrimSpace(input.Phone)
+	phone := registrationPhone(input.Phone)
 	code := strings.TrimSpace(input.InviteCode)
-	if phone == "" || input.Password == "" || code == "" ||
-		utf8.RuneCountInString(name) > 255 || utf8.RuneCountInString(phone) > 20 ||
-		utf8.RuneCountInString(code) > 32 || strings.ContainsRune(name+phone+code, 0) {
+	if name == "" || phone == "" || input.Password == "" || code == "" ||
+		utf8.RuneCountInString(name) > 255 || utf8.RuneCountInString(code) > 32 || strings.ContainsRune(name+code, 0) {
 		h.respondWithError(w, "Проверьте имя, телефон, пароль и код приглашения", http.StatusBadRequest, errors.New("invalid registration fields"))
 		return
 	}
@@ -81,7 +91,7 @@ func (h *Handlers) HandleRegister(w http.ResponseWriter, r *http.Request) {
 	user, err := h.Database.RegisterUser(r.Context(), name, phone, string(passwordHash), code)
 	switch {
 	case errors.Is(err, database.ErrInviteUnavailable):
-		h.respondWithError(w, "Код приглашения недействителен или уже использован", http.StatusBadRequest, err)
+		h.respondWithError(w, "Код приглашения недействителен, просрочен или уже использован", http.StatusBadRequest, err)
 	case errors.Is(err, database.ErrPhoneTaken):
 		h.respondWithError(w, "Этот телефон уже зарегистрирован", http.StatusConflict, err)
 	case err != nil:
@@ -116,7 +126,7 @@ func (h *Handlers) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		h.respondWithError(w, "Не удалось выполнить вход", http.StatusInternalServerError, err)
 		return
 	}
-	if err != nil || bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(input.Password)) != nil {
+	if err != nil || bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(input.Password)) != nil || !user.IsActive {
 		h.respondWithError(w, "Неверный телефон или пароль", http.StatusUnauthorized, errors.New("invalid credentials"))
 		return
 	}
@@ -152,15 +162,25 @@ func (h *Handlers) authRequired(allowServiceKey bool, roles []string) func(http.
 			var identity authIdentity
 			if allowServiceKey && len(h.serviceKey) > 0 &&
 				subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Service-Key")), h.serviceKey) == 1 {
-				identity = authIdentity{role: "admin", name: "Telegram-бот"}
+				identity = authIdentity{User: models.User{Role: "admin", Name: "Telegram-бот"}}
 			} else {
 				claims, ok := h.authenticateBearer(w, r)
 				if !ok {
 					return
 				}
-				identity = authIdentity{userID: claims.UserID, role: claims.Role, name: claims.Name}
+				user, err := h.Database.GetUserByID(r.Context(), claims.UserID)
+				if errors.Is(err, database.ErrUserNotFound) || (err == nil && !user.IsActive) {
+					w.Header().Set("WWW-Authenticate", "Bearer")
+					h.respondWithError(w, "Учётная запись недоступна", http.StatusUnauthorized, errors.New("user is missing or inactive"))
+					return
+				}
+				if err != nil {
+					h.respondWithError(w, "Не удалось проверить доступ", http.StatusServiceUnavailable, err)
+					return
+				}
+				identity = authIdentity{User: user.User}
 			}
-			if len(roles) > 0 && !slices.Contains(roles, identity.role) {
+			if len(roles) > 0 && !slices.Contains(roles, identity.Role) {
 				h.respondWithError(w, "Недостаточно прав", http.StatusForbidden, errors.New("role is not allowed"))
 				return
 			}
@@ -185,7 +205,7 @@ func (h *Handlers) authenticateBearer(w http.ResponseWriter, r *http.Request) (a
 	token, err := jwt.ParseWithClaims(parts[1], &claims, func(_ *jwt.Token) (any, error) {
 		return h.jwtSecret, nil
 	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
-	if err != nil || !token.Valid || claims.UserID <= 0 || claims.Role == "" {
+	if err != nil || !token.Valid || claims.UserID <= 0 {
 		w.Header().Set("WWW-Authenticate", "Bearer")
 		h.respondWithError(w, "Токен недействителен или истёк", http.StatusUnauthorized, errors.New("invalid bearer token"))
 		return claims, false
@@ -194,19 +214,10 @@ func (h *Handlers) authenticateBearer(w http.ResponseWriter, r *http.Request) (a
 }
 
 func (h *Handlers) HandleMe(w http.ResponseWriter, r *http.Request) {
-	id := authenticatedIdentity(r).userID
-	if id <= 0 {
+	identity := authenticatedIdentity(r)
+	if identity.ID <= 0 {
 		h.respondWithError(w, "Требуется авторизация", http.StatusUnauthorized, errors.New("missing authenticated user"))
 		return
 	}
-	user, err := h.Database.GetUserByID(r.Context(), id)
-	switch {
-	case errors.Is(err, database.ErrUserNotFound):
-		h.respondWithError(w, "Пользователь не найден", http.StatusUnauthorized, err)
-	case err != nil:
-		h.respondWithError(w, "Не удалось получить профиль", http.StatusInternalServerError, err)
-	default:
-		w.Header().Set("Cache-Control", "no-store")
-		writeJSON(w, http.StatusOK, user)
-	}
+	writeJSON(w, http.StatusOK, identity.User)
 }

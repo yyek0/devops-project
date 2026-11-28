@@ -94,6 +94,7 @@ func (s *Server) StartServer() error {
 	manageLeadsAndTasks := s.httpHandlers.AuthRequiredWithServiceKey("admin", "manager")
 	manageLeadsWithJWT := s.httpHandlers.AuthRequired("admin", "manager")
 	deleteLeads := s.httpHandlers.AuthRequiredWithServiceKey("admin")
+	adminOnly := s.httpHandlers.AuthRequired("admin")
 
 	router.Path("/api/health").Methods("GET", "OPTIONS").HandlerFunc(s.httpHandlers.HandleCheckHealth)
 	router.Path("/api/leads").Methods("POST", "OPTIONS").HandlerFunc(s.httpHandlers.HandleCreateLead)
@@ -113,6 +114,12 @@ func (s *Server) StartServer() error {
 	router.Path("/api/auth/register").Methods("POST", "OPTIONS").HandlerFunc(s.httpHandlers.HandleRegister)
 	router.Path("/api/auth/login").Methods("POST", "OPTIONS").HandlerFunc(s.httpHandlers.HandleLogin)
 	router.Path("/api/users/me").Methods("GET", "OPTIONS").Handler(s.httpHandlers.AuthRequired()(http.HandlerFunc(s.httpHandlers.HandleMe)))
+	router.Path("/api/users").Methods("GET", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleListUsers)))
+	router.Path("/api/users").Methods("PATCH", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandlePatchUser)))
+	router.Path("/api/users/reset-password").Methods("POST", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleResetUserPassword)))
+	router.Path("/api/invites").Methods("POST", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleCreateInvite)))
+	router.Path("/api/invites").Methods("GET", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleListInvites)))
+	router.Path("/api/invites").Methods("DELETE", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleRevokeInvite)))
 
 	srv := &http.Server{
 		Addr:    os.Getenv("PORT"),

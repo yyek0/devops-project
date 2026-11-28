@@ -79,7 +79,8 @@ function formatPhoneDigits(digits: string) {
 
 export default function Login() {
   const [phoneDigits, setPhoneDigits] = useState('');
-  const [inviteOpen, setInviteOpen] = useState(false);
+  const [initialInviteCode] = useState(() => new URLSearchParams(window.location.search).get('code')?.trim() ?? '');
+  const [inviteOpen, setInviteOpen] = useState(Boolean(initialInviteCode));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
 
@@ -119,9 +120,14 @@ export default function Login() {
       return;
     }
     const phone = `+7${digits}`;
+    const name = String(data.get('name') ?? '').trim();
     const password = String(data.get('password') ?? '');
     const inviteCode = String(data.get('invite_code') ?? '').trim();
-    const registering = inviteOpen && inviteCode !== '';
+    const registering = inviteOpen;
+    if (registering && (!name || !inviteCode)) {
+      setError('Введите имя и код приглашения.');
+      return;
+    }
     let registered = false;
     let token: unknown;
 
@@ -132,7 +138,7 @@ export default function Login() {
         const registration = await fetch('/api/auth/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: '', phone, password, invite_code: inviteCode }),
+          body: JSON.stringify({ name, phone, password, invite_code: inviteCode }),
         });
         const result = await registration.json().catch(() => null);
         if (!registration.ok) {
@@ -224,17 +230,21 @@ export default function Login() {
               <div className="login-invite-inner">
                 <label>
                   Код приглашения
-                  <input name="invite_code" type="text" disabled={!inviteOpen} />
+                  <input name="invite_code" type="text" defaultValue={initialInviteCode} maxLength={32} disabled={!inviteOpen} required={inviteOpen} />
+                </label>
+                <label>
+                  Имя
+                  <input name="name" type="text" autoComplete="name" maxLength={255} disabled={!inviteOpen} required={inviteOpen} />
                 </label>
               </div>
             </div>
           </div>
           <label>
             Пароль
-            <input name="password" type="password" autoComplete="current-password" required />
+            <input name="password" type="password" autoComplete={inviteOpen ? 'new-password' : 'current-password'} required />
           </label>
           <button type="submit" disabled={pending}>
-            {pending ? 'Входим…' : 'Войти'}
+            {pending ? 'Подождите…' : inviteOpen ? 'Зарегистрироваться' : 'Войти'}
           </button>
         </form>
         {error && <p className="account-error login-error" role="alert">{error}</p>}
