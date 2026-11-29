@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Activity, CalendarCheck, CalendarDays, CircleCheck, Inbox, List, Plus, Search, type LucideIcon } from 'lucide-react';
+import DashboardNavigation, { type DashboardSection } from './DashboardNavigation';
 import './Dashboard.css';
 
 const statusLabels = {
@@ -77,6 +79,12 @@ interface DashboardUser {
   id: number;
   name: string;
   role: string;
+}
+
+type DashboardTheme = 'light' | 'dark';
+
+interface DashboardProfile extends DashboardUser {
+  dashboard_theme: DashboardTheme;
 }
 
 interface ManagedUser extends DashboardUser {
@@ -581,15 +589,28 @@ function NewLeadForm({ token, onCancel, onCreated }: { token: string; onCancel: 
       </div>
       {error && <p className="dashboard-error dashboard-form-error" role="alert">{error}</p>}
       <div className="dashboard-card-actions">
-        <button className="dashboard-button" type="submit" disabled={pending || !phone}>Создать заявку</button>
+        <button className="dashboard-button dashboard-button-primary" type="submit" disabled={pending || !phone}>Создать заявку</button>
         <button className="dashboard-button" type="button" disabled={pending} onClick={onCancel}>Отмена</button>
       </div>
     </form>
   );
 }
 
-function UpcomingTasks({ tasks, now }: { tasks: UpcomingLeadTask[] | null | undefined; now: number }) {
+function DashboardEmptyState({ icon: Icon, title, description }: {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="dashboard-empty-state">
+      <Icon className="dashboard-empty-icon" aria-hidden="true" size={20} strokeWidth={1.6} />
+      <h3>{title}</h3>
+      <p>{description}</p>
+    </div>
+  );
+}
 
+function UpcomingTasks({ tasks, now }: { tasks: UpcomingLeadTask[] | null | undefined; now: number }) {
   return (
     <section className="dashboard-panel" aria-labelledby="dashboard-tasks-heading">
       <div className="dashboard-panel-header">
@@ -616,7 +637,11 @@ function UpcomingTasks({ tasks, now }: { tasks: UpcomingLeadTask[] | null | unde
       )}
       {tasks === undefined && <p className="dashboard-panel-message" role="status">Загружаем задачи…</p>}
       {tasks?.length === 0 && (
-        <p className="dashboard-panel-message">Незавершённых задач со сроком нет.</p>
+        <DashboardEmptyState
+          icon={CalendarCheck}
+          title="Нет ближайших задач"
+          description="Запланированные задачи будут отображаться здесь"
+        />
       )}
       {tasks === null && <p className="dashboard-panel-message dashboard-error" role="alert">Не удалось загрузить задачи.</p>}
     </section>
@@ -716,21 +741,22 @@ function DashboardOverview({ token, canManage, canDelete }: { token: string; can
   const loading = currentPage?.query !== query;
   const counts = { new: 0, contacted: 0, estimate: 0, contract: 0, building: 0, done: 0, ...summary?.statuses };
   const metrics = summary && [
-    { label: 'Всего заявок', value: summary.total },
-    { label: 'Новых сегодня', value: summary.today },
-    { label: 'В работе', value: counts.contacted + counts.estimate + counts.contract + counts.building },
-    { label: 'Завершено', value: counts.done },
+    { label: 'Всего заявок', value: summary.total, icon: List },
+    { label: 'Новых сегодня', value: summary.today, icon: CalendarDays },
+    { label: 'В работе', value: counts.contacted + counts.estimate + counts.contract + counts.building, icon: Activity },
+    { label: 'Завершено', value: counts.done, icon: CircleCheck },
   ];
   const maximum = Math.max(1, ...Object.values(counts));
+  const hasLeadFilter = Boolean(query.text || filter);
 
   return (
     <>
       {metrics && (
         <section aria-label="Сводка по заявкам">
           <dl className="dashboard-metrics">
-            {metrics.map(({ label, value }) => (
+            {metrics.map(({ label, value, icon: Icon }) => (
               <div className="dashboard-metric" key={label}>
-                <dt>{label}</dt>
+                <dt>{label}<Icon aria-hidden="true" size={16} strokeWidth={1.65} /></dt>
                 <dd>{value}</dd>
               </div>
             ))}
@@ -763,7 +789,7 @@ function DashboardOverview({ token, canManage, canDelete }: { token: string; can
                 <span className="dashboard-stage-label">{statusLabels[status]}</span>
                 <strong>{counts[status]}</strong>
                 <span className="dashboard-stage-track" aria-hidden="true">
-                  <span style={{ width: (counts[status] / maximum) * 100 + '%' }} />
+                  {counts[status] > 0 && <span style={{ width: (counts[status] / maximum) * 100 + '%' }} />}
                 </span>
               </button>
             ))}
@@ -777,17 +803,34 @@ function DashboardOverview({ token, canManage, canDelete }: { token: string; can
             <h2 id="dashboard-leads-heading">{canManage ? 'Заявки' : 'Завершённые заявки'}</h2>
             {canManage && filter && <StatusBadge status={filter} />}
             {canManage && !showNewLead && (
-              <button type="button" className="dashboard-button" onClick={() => { setCreatedId(null); setShowNewLead(true); }}>Новая заявка</button>
+              <button type="button" className="dashboard-button dashboard-button-primary" onClick={() => { setCreatedId(null); setShowNewLead(true); }}>
+                <Plus aria-hidden="true" size={16} />
+                Новая заявка
+              </button>
             )}
           </div>
           {showNewLead && <NewLeadForm token={token} onCancel={() => setShowNewLead(false)} onCreated={handleCreated} />}
           {createdId !== null && <p className="dashboard-panel-message" role="status">Заявка №{createdId} создана.</p>}
           <div className="dashboard-list-tools">
-            <input className="dashboard-search" type="search" placeholder="Имя или телефон" aria-label="Поиск по заявкам" maxLength={100}
-              value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
+            <label className="dashboard-search-field">
+              <Search aria-hidden="true" size={16} strokeWidth={1.7} />
+              <input className="dashboard-search" type="search" placeholder="Имя или телефон" aria-label="Поиск по заявкам" maxLength={100}
+                value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
+            </label>
           </div>
           {loading && leads.length === 0 && <p className="dashboard-panel-message" role="status">Загружаем заявки…</p>}
-          {!loading && !currentPage?.error && leads.length === 0 && <p className="dashboard-panel-message">Заявок нет.</p>}
+          {!loading && !currentPage?.error && leads.length === 0 && (
+            <DashboardEmptyState
+              icon={Inbox}
+              title={hasLeadFilter ? 'Заявки не найдены' : 'Пока нет заявок'}
+              description={hasLeadFilter ? 'Измените поисковый запрос или фильтр' : 'Здесь будут отображаться ваши клиенты'}
+            />
+          )}
+          {leads.length > 0 && (
+            <div className="dashboard-lead-columns" aria-hidden="true">
+              <span>№</span><span>Клиент</span><span>Проект / источник</span><span>Статус</span><span>Дата</span>
+            </div>
+          )}
           {leads.length > 0 && (
             <ul className="dashboard-list">
               {leads.map((lead) => {
@@ -998,7 +1041,7 @@ function UsersPanel({ token, currentUserId, onCurrentUserChanged }: {
               {roles.map(([role, label]) => <option key={role} value={role}>{label}</option>)}
             </select>
           </label>
-          <button className="dashboard-button" type="submit" disabled={busy}>Создать приглашение</button>
+          <button className="dashboard-button dashboard-button-primary" type="submit" disabled={busy}>Создать приглашение</button>
         </form>
         {invites === undefined && <p className="dashboard-panel-message" role="status">Загружаем приглашения…</p>}
         {invites === null && <p className="dashboard-panel-message dashboard-error" role="alert">Не удалось загрузить приглашения.</p>}
@@ -1169,7 +1212,7 @@ function AIConnections({ token, providers, onChanged, onLogged }: {
     <section className="dashboard-panel" aria-labelledby="dashboard-ai-connections">
       <div className="dashboard-panel-header">
         <h2 id="dashboard-ai-connections">Подключения</h2>
-        <button className="dashboard-button" type="button" disabled={locked} onClick={() => { setError(''); setEditor('create'); }}>Добавить подключение</button>
+        <button className="dashboard-button dashboard-button-primary" type="button" disabled={locked} onClick={() => { setError(''); setEditor('create'); }}>Добавить подключение</button>
       </div>
       {editor && (
         <form className="dashboard-card-form dashboard-ai-form" key={editing?.id ?? 'create'} onSubmit={save}
@@ -1524,23 +1567,28 @@ function AnalyticsPanel({ token }: { token: string }) {
 }
 
 export default function Dashboard() {
-  const [user, setUser] = useState<DashboardUser | null>(null);
+  const [user, setUser] = useState<DashboardProfile | null>(null);
   const [error, setError] = useState(false);
-  const [section, setSection] = useState<'leads' | 'users' | 'ai' | 'analytics'>('leads');
+  const [section, setSection] = useState<DashboardSection>('leads');
+  const [pendingTheme, setPendingTheme] = useState<DashboardTheme | null>(null);
+  const [themeError, setThemeError] = useState(false);
   const token = window.localStorage.getItem('token');
+  const theme = pendingTheme ?? user?.dashboard_theme ?? 'light';
+  const darkTheme = theme === 'dark';
 
   useEffect(() => {
     if (!token) {
       leaveDashboard();
       return;
     }
+    if (pendingTheme) return;
     let controller: AbortController | undefined;
     function loadProfile() {
       if (!token) return;
       controller?.abort();
       controller = new AbortController();
       const { signal } = controller;
-      void requestDashboard<DashboardUser>('/api/users/me', token, { signal })
+      void requestDashboard<DashboardProfile>('/api/users/me', token, { signal })
         .then((profile) => { if (!signal.aborted) { setUser(profile); setError(false); } })
         .catch(() => { if (!signal.aborted) setError(true); });
     }
@@ -1550,7 +1598,27 @@ export default function Dashboard() {
       controller?.abort();
       window.removeEventListener('focus', loadProfile);
     };
-  }, [token]);
+  }, [token, pendingTheme]);
+
+  async function toggleTheme() {
+    if (!token || !user || pendingTheme) return;
+    const nextTheme = darkTheme ? 'light' : 'dark';
+    setPendingTheme(nextTheme);
+    setThemeError(false);
+    try {
+      const saved = await requestDashboard<Pick<DashboardProfile, 'dashboard_theme'>>('/api/users/me/theme', token, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dashboard_theme: nextTheme }),
+        keepalive: true,
+      });
+      setUser((profile) => profile && { ...profile, dashboard_theme: saved.dashboard_theme });
+    } catch {
+      setThemeError(true);
+    } finally {
+      setPendingTheme(null);
+    }
+  }
 
   const canManage = user?.role === 'admin' || user?.role === 'manager';
   const canView = canManage || user?.role === 'accountant';
@@ -1558,7 +1626,7 @@ export default function Dashboard() {
   const visibleSection = isAdmin || (canManage && section === 'analytics') ? section : 'leads';
 
   return (
-    <div className="dashboard">
+    <div className="dashboard" data-theme={theme}>
       <header className="dashboard-header">
         <div className="dashboard-container dashboard-header-content">
           <div>
@@ -1566,38 +1634,64 @@ export default function Dashboard() {
             {user && <p>{roleLabels[user.role] ?? user.role}</p>}
           </div>
           {token && (
-            <button
-              className="dashboard-button"
-              type="button"
-              onClick={() => {
-                window.localStorage.clear();
-                window.location.replace('/login');
-              }}
-            >
-              Выйти
-            </button>
+            <div className="dashboard-header-actions">
+              <button
+                className="dashboard-theme-switch"
+                type="button"
+                role="switch"
+                aria-label="Тёмная тема"
+                aria-checked={darkTheme}
+                title="Тёмная тема"
+                disabled={!user || pendingTheme !== null}
+                onClick={() => void toggleTheme()}
+              >
+                <span className="dashboard-theme-track" aria-hidden="true">
+                  <span className="dashboard-theme-thumb">{darkTheme ? '☾' : '☀︎'}</span>
+                </span>
+              </button>
+              <button
+                className="dashboard-button"
+                type="button"
+                onClick={() => {
+                  window.localStorage.clear();
+                  window.location.replace('/login');
+                }}
+              >
+                Выйти
+              </button>
+            </div>
           )}
         </div>
       </header>
       <main className="dashboard-container dashboard-content">
-        {canManage && (
-          <nav className="dashboard-section-tabs" aria-label="Разделы дашборда">
-            <button className="dashboard-button" type="button" aria-pressed={visibleSection === 'leads'} onClick={() => setSection('leads')}>Заявки</button>
-            <button className="dashboard-button" type="button" aria-pressed={visibleSection === 'analytics'} onClick={() => setSection('analytics')}>Аналитика</button>
-            {isAdmin && (
-              <>
-                <button className="dashboard-button" type="button" aria-pressed={visibleSection === 'users'} onClick={() => setSection('users')}>Пользователи</button>
-                <button className="dashboard-button" type="button" aria-pressed={visibleSection === 'ai'} onClick={() => setSection('ai')}>Нейросети</button>
-              </>
-            )}
-          </nav>
-        )}
+        {canManage && <DashboardNavigation section={visibleSection} isAdmin={isAdmin} onSelect={setSection} />}
         {!user && !error && <p className="dashboard-message" role="status">Загружаем профиль…</p>}
         {error && <p className="dashboard-message dashboard-error" role="alert">Не удалось загрузить профиль.</p>}
-        {user && token && canView && visibleSection === 'users' && <UsersPanel token={token} currentUserId={user.id} onCurrentUserChanged={setUser} />}
-        {user && token && canView && visibleSection === 'ai' && <AIAdminPanel token={token} />}
-        {token && canManage && visibleSection === 'analytics' && <AnalyticsPanel token={token} />}
-        {user && token && canView && visibleSection === 'leads' && <DashboardOverview token={token} canManage={canManage} canDelete={user.role === 'admin'} />}
+        {themeError && <p className="dashboard-message dashboard-error" role="alert">Не удалось сохранить тему. Попробуйте ещё раз.</p>}
+        {user && token && canView && (
+          <div
+            className="dashboard-section-panel"
+            id={canManage ? 'dashboard-section-panel' : undefined}
+            role={canManage ? 'tabpanel' : undefined}
+            aria-labelledby={canManage ? `dashboard-tab-${visibleSection}` : undefined}
+            tabIndex={canManage ? 0 : undefined}
+          >
+            {isAdmin && visibleSection === 'overview' && (
+              <section className="dashboard-panel" aria-labelledby="dashboard-overview-heading">
+                <div className="dashboard-panel-header"><h2 id="dashboard-overview-heading">Обзор</h2></div>
+                <p className="dashboard-panel-message">Раздел в разработке.</p>
+              </section>
+            )}
+            {isAdmin && visibleSection === 'users' && (
+              <UsersPanel token={token} currentUserId={user.id} onCurrentUserChanged={(updated) => {
+                setUser((profile) => profile && { ...profile, ...updated });
+              }} />
+            )}
+            {isAdmin && visibleSection === 'ai' && <AIAdminPanel token={token} />}
+            {canManage && visibleSection === 'analytics' && <AnalyticsPanel token={token} />}
+            {visibleSection === 'leads' && <DashboardOverview token={token} canManage={canManage} canDelete={isAdmin} />}
+          </div>
+        )}
         {user?.role === 'referral' && <p className="dashboard-message">Личный кабинет партнёра — скоро</p>}
         {user && !canView && user.role !== 'referral' && (
           <p className="dashboard-message">Дашборд недоступен для этой роли.</p>

@@ -11,8 +11,9 @@ type User struct {
 
 type ManagedUser struct {
 	User
-	IsActive  bool      `json:"is_active"`
-	CreatedAt time.Time `json:"created_at"`
+	IsActive       bool      `json:"is_active"`
+	CreatedAt      time.Time `json:"created_at"`
+	DashboardTheme string    `json:"-"`
 }
 
 type UserPatch struct {

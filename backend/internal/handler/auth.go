@@ -28,6 +28,7 @@ type authIdentityKey struct{}
 
 type authIdentity struct {
 	models.User
+	dashboardTheme string
 }
 
 func authenticatedIdentity(r *http.Request) authIdentity {
@@ -178,7 +179,7 @@ func (h *Handlers) authRequired(allowServiceKey bool, roles []string) func(http.
 					h.respondWithError(w, "Не удалось проверить доступ", http.StatusServiceUnavailable, err)
 					return
 				}
-				identity = authIdentity{User: user.User}
+				identity = authIdentity{User: user.User, dashboardTheme: user.DashboardTheme}
 			}
 			if len(roles) > 0 && !slices.Contains(roles, identity.Role) {
 				h.respondWithError(w, "Недостаточно прав", http.StatusForbidden, errors.New("role is not allowed"))
@@ -219,5 +220,32 @@ func (h *Handlers) HandleMe(w http.ResponseWriter, r *http.Request) {
 		h.respondWithError(w, "Требуется авторизация", http.StatusUnauthorized, errors.New("missing authenticated user"))
 		return
 	}
-	writeJSON(w, http.StatusOK, identity.User)
+	writeJSON(w, http.StatusOK, struct {
+		models.User
+		DashboardTheme string `json:"dashboard_theme"`
+	}{User: identity.User, DashboardTheme: identity.dashboardTheme})
+}
+
+func (h *Handlers) HandleSetDashboardTheme(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		DashboardTheme string `json:"dashboard_theme"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1024)
+	if err := decodeJSONBody(r, &input); err != nil {
+		h.respondWithError(w, "Неверный формат данных", http.StatusBadRequest, err)
+		return
+	}
+	if input.DashboardTheme != "light" && input.DashboardTheme != "dark" {
+		h.respondWithError(w, "Выберите светлую или тёмную тему", http.StatusBadRequest, errors.New("invalid dashboard theme"))
+		return
+	}
+	err := h.Database.SetDashboardTheme(r.Context(), authenticatedIdentity(r).ID, input.DashboardTheme)
+	switch {
+	case errors.Is(err, database.ErrUserNotFound):
+		h.respondWithError(w, "Учётная запись недоступна", http.StatusUnauthorized, err)
+	case err != nil:
+		h.respondWithError(w, "Не удалось сохранить тему", http.StatusInternalServerError, err)
+	default:
+		writeJSON(w, http.StatusOK, input)
+	}
 }
