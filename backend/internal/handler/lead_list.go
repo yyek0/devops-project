@@ -130,6 +130,47 @@ func parseLeadQuery(values url.Values, completedOnly bool) (models.LeadQuery, er
 	return query, nil
 }
 
+func applyLeadPageFilters(query *models.LeadQuery, values url.Values) error {
+	number, err := strconv.ParseInt(strings.TrimSpace(strings.TrimLeft(query.Search, "#№")), 10, 32)
+	if err == nil && number > 0 {
+		query.Number = int(number)
+	}
+	query.Source = strings.TrimSpace(values.Get("source"))
+	if utf8.RuneCountInString(query.Source) > 50 || strings.ContainsRune(query.Source, 0) {
+		return errors.New("invalid lead source filter")
+	}
+	query.Sort = values.Get("sort")
+	switch query.Sort {
+	case "", "newest", "oldest", "name":
+	default:
+		return errors.New("invalid lead sort")
+	}
+	for _, field := range []struct {
+		name        string
+		destination **time.Time
+		plusDays    int
+	}{{"date_from", &query.From, 0}, {"date_to", &query.Before, 1}} {
+		value := values.Get(field.name)
+		if value == "" {
+			continue
+		}
+		day, err := time.ParseInLocation(time.DateOnly, value, dashboardTimeZone)
+		if err != nil || day.Year() < 1 {
+			return errors.New("invalid lead date filter")
+		}
+		boundary := day.AddDate(0, 0, field.plusDays).UTC()
+		*field.destination = &boundary
+	}
+	if query.From != nil && query.Before != nil && !query.From.Before(*query.Before) {
+		return errors.New("invalid lead date range")
+	}
+	if query.Limit == nil {
+		defaultLeadLimit := 20
+		query.Limit = &defaultLeadLimit
+	}
+	return nil
+}
+
 func (h *Handlers) HandleGetAllLeads(w http.ResponseWriter, r *http.Request) {
 	values := r.URL.Query()
 	completedOnly := authenticatedIdentity(r).Role == "accountant"
@@ -145,8 +186,21 @@ func (h *Handlers) HandleGetAllLeads(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query, err := parseLeadQuery(values, completedOnly)
+	pageView := values.Get("view") == "page"
+	if err == nil && pageView {
+		err = applyLeadPageFilters(&query, values)
+	}
 	if err != nil {
 		h.respondWithError(w, "Неверные параметры списка заявок", http.StatusBadRequest, err)
+		return
+	}
+	if pageView {
+		page, err := h.Database.GetLeadPage(r.Context(), query)
+		if err != nil {
+			h.respondWithError(w, "Не удалось получить заявки", http.StatusInternalServerError, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, page)
 		return
 	}
 	leads, err := h.Database.GetAll(r.Context(), query)

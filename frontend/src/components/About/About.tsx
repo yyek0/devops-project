@@ -1,10 +1,11 @@
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, useRef, useSyncExternalStore } from 'react';
 import { motion, stagger, type Variants } from 'framer-motion';
 import './About.css';
 
 const videoSrc = '/media/house-assembly.mp4';
 const posterSrc = '/media/house-assembly-poster.webp';
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
+const headingWords = 'Показываем состав проекта, этапы работ и решения до начала строительства.'.split(' ');
 
 const subscribeToReducedMotion = (onChange: () => void) => {
   const preference = window.matchMedia(reducedMotionQuery);
@@ -14,13 +15,13 @@ const subscribeToReducedMotion = (onChange: () => void) => {
 
 const prefersReducedMotion = () => window.matchMedia(reducedMotionQuery).matches;
 
-const textSequence: Variants = {
-  visible: { transition: { delayChildren: stagger(0.1) } },
+const revealHeading: Variants = {
+  visible: { transition: { delayChildren: stagger(0.075) } },
 };
 
-const riseIn: Variants = {
-  hidden: { opacity: 0, y: 24 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: 'easeOut' } },
+const revealWord: Variants = {
+  hidden: { opacity: 0, y: 18 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.48, ease: 'easeOut' } },
   still: { opacity: 1, y: 0, transition: { duration: 0 } },
 };
 
@@ -34,96 +35,32 @@ const revealVideo: Variants = {
   still: { opacity: 1, '--about-video-offset': '0px', transition: { duration: 0 } },
 };
 
-const stages = [
-  {
-    num: '01',
-    title: 'Знакомство',
-    subtitle: 'Узнаём ваш участок, бюджет и как вы хотите жить.',
-  },
-  {
-    num: '02',
-    title: 'Проект',
-    subtitle: 'Проектируем дом под вас: планировка, фасад, материалы.',
-  },
-  {
-    num: '03',
-    title: 'Расчёт',
-    subtitle: 'Составляем смету. Фиксируем сроки, стоимость и объём работ в договоре.',
-  },
-  {
-    num: '04',
-    title: 'Строительство',
-    subtitle: 'Показываем ход работ. Вместе с вами принимаем дом и передаём ключи.',
-  },
-];
-
 const About = () => {
-  const [highlightedStep, setHighlightedStep] = useState<number | null>(null);
-  const activeStep = highlightedStep ?? 1;
   const reduceMotion = useSyncExternalStore(subscribeToReducedMotion, prefersReducedMotion);
   const video = useRef<HTMLVideoElement>(null);
   const playbackStarted = useRef(false);
 
   return (
     <section id="about" className="about-section" aria-labelledby="about-heading">
-      <motion.div
-        className="about-container"
-        variants={textSequence}
-        initial={reduceMotion ? false : 'hidden'}
-        animate={reduceMotion ? 'still' : undefined}
-        whileInView={reduceMotion ? undefined : 'visible'}
-        viewport={{ once: true, amount: 'some' }}
-      >
-        <div className="about-text">
-          <motion.h2 id="about-heading" variants={riseIn}>Ваш дом: от идеи до ключей</motion.h2>
-          <motion.p variants={riseIn} className="about-lead">
-            Показываем состав проекта, этапы работ и решения до начала строительства.
-          </motion.p>
-          <motion.p variants={riseIn}>
-            Проектирование и планирование, производство панелей, строительство и контроль качества.
-          </motion.p>
-          <motion.div variants={riseIn} className="about-stats">
-            <div className="stat-item">
-              <span className="stat-num">8</span>
-              <span className="stat-label">лет на рынке</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-num">100+</span>
-              <span className="stat-label">выполненных проектов</span>
-            </div>
-          </motion.div>
-        </div>
-
-        <div className="clean-timeline" onMouseLeave={() => setHighlightedStep(null)}>
-          <div className="timeline-track" aria-hidden="true">
-            <div
-              className="timeline-fill"
-              style={{ width: `${(activeStep / stages.length) * 100}%` }}
-            />
-          </div>
-
-          <ol className="timeline-grid">
-            {stages.map(({ num, title, subtitle }, index) => {
-              const stepNumber = index + 1;
-              return (
-                <li
-                  className={`timeline-col${activeStep >= stepNumber ? ' active' : ''}`}
-                  data-current={highlightedStep === stepNumber || undefined}
-                  key={num}
-                  onMouseEnter={() => setHighlightedStep(stepNumber)}
-                  onClick={() => setHighlightedStep(stepNumber)}
-                >
-                  <div className="timeline-node" aria-hidden="true" />
-                  <motion.div className="timeline-copy" variants={riseIn}>
-                    <div className="timeline-num" aria-hidden="true">{num}</div>
-                    <h3 className="timeline-title">{title}</h3>
-                    <p className="timeline-subtitle">{subtitle}</p>
-                  </motion.div>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
+      <div className="about-container">
+        <motion.h2
+          id="about-heading"
+          className="about-heading"
+          variants={revealHeading}
+          initial={reduceMotion ? false : 'hidden'}
+          animate={reduceMotion ? 'still' : undefined}
+          whileInView={reduceMotion ? undefined : 'visible'}
+          viewport={{ once: true, amount: 0.35 }}
+        >
+          {headingWords.map((word, index) => (
+            <Fragment key={`${word}-${index}`}>
+              {index > 0 && ' '}
+              <motion.span className="about-heading-word" variants={revealWord}>
+                {word}
+              </motion.span>
+            </Fragment>
+          ))}
+        </motion.h2>
 
         <motion.div
           className="about-video-card"
@@ -156,7 +93,7 @@ const About = () => {
             />
           )}
         </motion.div>
-      </motion.div>
+      </div>
     </section>
   );
 };

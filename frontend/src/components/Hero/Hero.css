@@ -20,14 +20,13 @@
   max-width: 1240px;
   margin: 0 auto;
   padding: 0 20px;
-  font-family: 'Manrope', system-ui, sans-serif;
+  font-family: var(--font-digits), 'Manrope', system-ui, sans-serif;
   animation: fadeIn 0.8s ease-out;
 }
 
 .hero h1 {
   max-width: 17ch;
   margin: 0 0 20px;
-  font-family: inherit;
   font-size: clamp(2.625rem, 7.4vw, 5.5rem);
   font-weight: 700;
   line-height: 1.02;

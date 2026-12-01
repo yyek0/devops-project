@@ -94,7 +94,6 @@ const LeadForm = ({ project }: { project: string }) => {
       <div className="lead-container">
         <div className="lead-content">
           <h2>Обсудим ваш дом</h2>
-          <p>Свяжемся, чтобы уточнить задачу.</p>
         </div>
 
         <div className="lead-form-wrapper">

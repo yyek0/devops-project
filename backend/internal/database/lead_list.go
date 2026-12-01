@@ -9,20 +9,66 @@ import (
 )
 
 const storedPhoneDigits = `regexp_replace(phone, '[^0-9]', '', 'g')`
+const leadSource = `COALESCE(NULLIF(BTRIM(source), ''), 'site')`
 
-func (db *PostgresDB) GetAll(ctx context.Context, query models.LeadQuery) ([]models.Lead, error) {
-	rows, err := db.Pool.Query(ctx, `
-		SELECT `+leadColumns+` FROM leads
+const leadListFilter = `
 		WHERE (NOT $4 OR status = 'done') AND ($3 = '' OR status = $3)
 		  AND ($1 = '' OR strpos(lower(name), lower($1)) > 0
-		       OR ($2 <> '' AND strpos(`+storedPhoneDigits+`, $2) > 0))
-		ORDER BY pinned DESC, created_at DESC, id DESC
-		LIMIT $5 OFFSET $6
-	`, query.Search, query.PhoneDigits, query.Status, query.CompletedOnly, query.Limit, query.Offset)
+		       OR ($2 <> '' AND strpos(` + storedPhoneDigits + `, $2) > 0)
+		       OR ($5 > 0 AND id = $5))
+		  AND ($6 = '' OR ` + leadSource + ` = $6)
+		  AND ($7::timestamp IS NULL OR created_at >= $7)
+		  AND ($8::timestamp IS NULL OR created_at < $8)
+	`
+
+func leadListArgs(query models.LeadQuery) []any {
+	return []any{query.Search, query.PhoneDigits, query.Status, query.CompletedOnly,
+		query.Number, query.Source, query.From, query.Before}
+}
+
+func (db *PostgresDB) GetAll(ctx context.Context, query models.LeadQuery) ([]models.Lead, error) {
+	return selectLeads(ctx, db.Pool, query)
+}
+
+func selectLeads(ctx context.Context, conn interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}, query models.LeadQuery) ([]models.Lead, error) {
+	order := "created_at DESC, id DESC"
+	switch query.Sort {
+	case "oldest":
+		order = "created_at ASC, id ASC"
+	case "name":
+		order = "lower(name) ASC, created_at DESC, id DESC"
+	}
+	args := append(leadListArgs(query), query.Limit, query.Offset)
+	rows, err := conn.Query(ctx, `SELECT `+leadColumns+` FROM leads `+leadListFilter+
+		` ORDER BY pinned DESC, `+order+` LIMIT $9 OFFSET $10`, args...)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (models.Lead, error) { return scanLead(row) })
+}
+
+func (db *PostgresDB) GetLeadPage(ctx context.Context, query models.LeadQuery) (models.LeadPage, error) {
+	page := models.LeadPage{}
+	err := pgx.BeginTxFunc(ctx, db.Pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		var err error
+		page.Items, err = selectLeads(ctx, tx, query)
+		if err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM leads `+leadListFilter, leadListArgs(query)...).Scan(&page.Total); err != nil {
+			return err
+		}
+		// Sources reflect all visible leads so changing a filter never hides an available option.
+		rows, err := tx.Query(ctx, `SELECT DISTINCT `+leadSource+` FROM leads WHERE NOT $1 OR status = 'done' ORDER BY 1`, query.CompletedOnly)
+		if err != nil {
+			return err
+		}
+		page.Sources, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		return err
+	})
+	return page, err
 }
 
 func (db *PostgresDB) FindLeadsByPhone(ctx context.Context, phone string) ([]models.LeadPhoneMatch, error) {

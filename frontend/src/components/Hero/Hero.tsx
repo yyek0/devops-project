@@ -4,7 +4,7 @@ const Hero = () => {
   return (
     <section className="hero">
       <div className="hero-content">
-        <h1>Дом под вас, а не из каталога</h1>
+        <h1>Из квартиры в — свой дом</h1>
         <p className="hero-subtitle">Спроектируем и построим дом под ваш участок, бюджет и образ жизни</p>
 
         <div className="hero-actions">

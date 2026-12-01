@@ -1,5 +1,5 @@
 .reviews-section {
-  padding: 120px 20px;
+  padding-block: 120px;
   background-color: #151618;
   background-image:
     linear-gradient(rgb(255 255 255 / 3%) 1px, transparent 1px),
@@ -8,13 +8,8 @@
   color: #fff;
 }
 
-.reviews-container {
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
 .reviews-container h2 {
-  margin: 0 0 60px;
+  margin: 0 20px 60px;
   color: var(--accent-color);
   font-size: clamp(2rem, 5vw, 3rem);
   font-weight: 300;
@@ -24,28 +19,23 @@
 }
 
 .clients-window {
-  /* Time for a portrait to cross the visible width of the strip. */
   --clients-crossing-time: 20s;
   --clients-visible: 3;
   --clients-gap: clamp(8px, 2vw, 24px);
-  /* Hide the two edge slivers so at most three portraits are visible during motion. */
-  --clients-fade-edge: calc((100% / var(--clients-visible) - var(--clients-gap)) / 2);
-  max-width: 1120px;
-  margin-inline: auto;
+  --clients-fade-edge: clamp(20px, 6vw, 88px);
   overflow: hidden;
   mask-image: linear-gradient(
     to right,
-    transparent var(--clients-fade-edge),
-    #000 31%,
-    #000 69%,
-    transparent calc(100% - var(--clients-fade-edge))
+    transparent,
+    #000 var(--clients-fade-edge),
+    #000 calc(100% - var(--clients-fade-edge)),
+    transparent
   );
 }
 
 .clients-track {
   display: flex;
   width: calc(200% * var(--clients-count) / var(--clients-visible));
-  /* The visible part of the gradient spans roughly two card steps. */
   animation: clients-scroll
     calc(var(--clients-crossing-time) * var(--clients-count) / (var(--clients-visible) - 1))
     linear infinite;
@@ -99,11 +89,11 @@
 
 @media (max-width: 768px) {
   .reviews-section {
-    padding: 64px 16px;
+    padding-block: 64px;
   }
 
   .reviews-container h2 {
-    margin-bottom: 32px;
+    margin: 0 16px 32px;
   }
 }
 

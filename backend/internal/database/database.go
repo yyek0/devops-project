@@ -22,6 +22,7 @@ type LeadStorage interface {
 	Create(ctx context.Context, lead models.Lead) (int, error)
 	CreateManualLead(ctx context.Context, lead models.Lead, actor models.LeadActor) (models.Lead, error)
 	GetAll(ctx context.Context, query models.LeadQuery) ([]models.Lead, error)
+	GetLeadPage(ctx context.Context, query models.LeadQuery) (models.LeadPage, error)
 	GetAnalytics(ctx context.Context, firstDay time.Time, days int) (models.Analytics, error)
 	GetLeadOverview(ctx context.Context, completedOnly bool, dayStart, dayEnd time.Time) (models.LeadOverview, error)
 	FindLeadsByPhone(ctx context.Context, phone string) ([]models.LeadPhoneMatch, error)

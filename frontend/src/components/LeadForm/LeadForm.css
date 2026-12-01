@@ -28,13 +28,6 @@
   letter-spacing: -1px;
 }
 
-.lead-content p {
-  font-size: 1.2rem;
-  color: rgba(255, 255, 255, 0.7);
-  line-height: 1.6;
-  max-width: 500px;
-}
-
 .lead-form-wrapper {
   background: rgba(255, 255, 255, 0.03);
   padding: 70px;
@@ -131,10 +124,6 @@
     grid-template-columns: 1fr;
     gap: 50px;
     text-align: center;
-  }
-
-  .lead-content p {
-    margin: 0 auto;
   }
 
   .lead-form-wrapper {

@@ -52,7 +52,7 @@
   display: block;
   margin-bottom: 20px;
   font-size: 4rem;
-  font-family: serif;
+  font-family: var(--font-digits), serif;
   font-weight: 300;
   line-height: 1;
   color: var(--accent-color);

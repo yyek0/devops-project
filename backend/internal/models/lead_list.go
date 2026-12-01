@@ -5,10 +5,21 @@ import "time"
 type LeadQuery struct {
 	Search        string
 	PhoneDigits   string
+	Number        int
 	Status        string
+	Source        string
+	From          *time.Time
+	Before        *time.Time
+	Sort          string
 	CompletedOnly bool
 	Limit         *int
 	Offset        int
+}
+
+type LeadPage struct {
+	Items   []Lead   `json:"items"`
+	Total   int      `json:"total"`
+	Sources []string `json:"sources"`
 }
 
 type LeadPhoneMatch struct {
