@@ -1,0 +1,30 @@
+import Header from './components/Header/Header';
+import Hero from './components/Hero/Hero';
+import Projects from './components/Projects/Projects';
+import Technologies from './components/Technologies/Technologies';
+import About from './components/About/About';
+import Reviews from './components/Reviews/Reviews';
+import LeadForm from './components/LeadForm/LeadForm';
+import Footer from './components/Footer/Footer'; // <-- Добавили импорт футера
+import Contacts from './components/Contacts/Contacts';
+
+function App() {
+  return (
+    <>
+      <Header />
+      <main>
+        <Hero />
+        {/* Проекты со скроллом, которые мы сделали */}
+        <Projects /> 
+        <Technologies /> 
+        <About />
+        <Reviews />
+        <LeadForm />
+        <Contacts />
+      </main>
+      <Footer /> {/* <-- Добавили в самый низ */}
+    </>
+  );
+}
+
+export default App;

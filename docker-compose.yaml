@@ -1,0 +1,51 @@
+services:
+  # --- СЕРВИС БАЗЫ ДАННЫХ ---
+  db:
+    image: postgres:15-alpine
+    container_name: stroydom_db
+    security_opt:
+      - apparmor:unconfined    
+    ports:
+      - "5432:5432"
+    # Переменные окружения для инициализации Postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 1
+      POSTGRES_DB: postgres
+    # Тома (Volumes) нужны, чтобы данные в базе не удалялись при перезапуске контейнеров
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    # Проверяем, что база готова принимать подключения, прежде чем пустить к ней сервер
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # --- СЕРВИС НАШЕГО GO-ПРИЛОЖЕНИЯ ---
+  app:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: stroydom_backend
+    security_opt:
+      - apparmor:unconfined
+    ports:
+      - "8080:8080"
+    # Переменные окружения, которые прочитает наш Go-код через os.Getenv
+    environment:
+      - PORT=:8080
+      # КРИТИЧЕСКИ ВАЖНО: вместо localhost мы пишем "db" (имя сервиса базы данных выше)
+      - DATABASE_URL=postgres://postgres:1@db:5432/postgres?sslmode=disable
+    # Говорим Докеру не запускать сервер, пока база данных успешно не пройдет проверку (healthcheck)
+    depends_on:
+      db:
+        condition: service_healthy
+
+# Объявляем именованный том для сохранения данных базы
+volumes:
+  postgres_data:
+
+networks:
+  stroydom_net:
+    driver: bridge

@@ -1,0 +1,119 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&display=swap');
+
+@font-face {
+  font-family: 'Aktifo-A';
+  src: url('/fonts/AKTIFO-A-BOLD_0.ttf') format('ttf'), /* Путь к твоему файлу */
+       url('/fonts/AKTIFO-A-BOLD_0.ttf') format('ttf');
+  font-weight: 700; /* Укажи вес файла (например, 400 для обычного, 700 для жирного) */
+  font-style: normal;
+  font-display: swap; /* Чтобы текст не мигал при загрузке */
+}
+
+html {
+  /* Включает плавную прокрутку для всего сайта */
+  scroll-behavior: smooth; 
+  /* Отступ сверху, равный высоте твоей шапки (чтобы она не закрывала заголовки) */
+  scroll-padding-top: 80px; 
+}
+
+#root {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+}
+
+:root {
+  /* Новая премиальная палитра */
+  --primary-color: #111111;    /* Глубокий графитовый */
+  --accent-color: #CBA57A;     /* Приглушенный золотисто-бежевый */
+  --accent-hover: #B8926A;
+  --bg-color: #FAFAFA;         /* Дорогой жемчужно-белый */
+  --surface-color: #FFFFFF;
+  --text-muted: #888888;
+
+  --font-heading: 'Aktifo-A', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-handwriting: 'Caveat', cursive;
+  
+  --transition-smooth: 0.4s cubic-bezier(0.16, 1, 0.3, 1); /* Более дорогая, "тягучая" анимация */
+}
+
+html, body {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  font-family: 'Manrope', sans-serif; /* Manrope выглядит намного современнее и дороже Inter */
+  background-color: var(--bg-color);
+  color: var(--primary-color);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Кастомный скроллбар для стиля */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-color);
+}
+::-webkit-scrollbar-thumb {
+  background: #E0E0E0;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-color);
+}
+
+a {
+  text-decoration: none;
+  transition: all var(--transition-smooth);
+}
+
+/* Применяем к базе */
+body {
+  font-family: var(--font-body);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Все заголовки по умолчанию делаем архитектурными */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+}
+
+button {
+  font-family: var(--font-heading);
+}
+
+input, textarea {
+  font-family: var(--font-body);
+}
+
+@media (max-width: 768px) {
+  
+  html {
+    /* 1. Включаем мягкий магнит. 
+       ВАЖНО: здесь НЕ должно быть scroll-behavior: smooth! */
+    scroll-snap-type: y proximity;
+  }
+  
+  body, #root {
+    /* Возвращаем естественное поведение страницы */
+    height: auto;
+    overflow: visible;
+  }
+
+  section, 
+  [class$="-section"] {
+    /* 2. Легкая привязка к верху секции */
+    scroll-snap-align: start;
+    
+    /* Отступ для шапки. Если шапка 70px — ставь 70px. Если нет — 0 */
+    scroll-margin-top: 0; 
+    
+    /* 3. Убираем "бетонную стену" для свайпов */
+    scroll-snap-stop: normal; 
+  }
+}
