@@ -1,37 +1,20 @@
 import './Footer.css';
 import { Logo } from '../Logo/Logo';
-import { useState, useEffect } from 'react';
-
-
-
 const Footer = () => {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
-  
-    useEffect(() => {
-      const handleScroll = () => {
-        setIsScrolled(window.scrollY > 50);
-      };
-      window.addEventListener('scroll', handleScroll);
-      return () => window.removeEventListener('scroll', handleScroll);
-    }, []);
-  
-    const closeMenu = () => {
-      setIsMenuOpen(false);
-      document.body.style.overflow = 'auto';
-    };
-  
-    const scrollToTop = (e: React.MouseEvent) => {
-      e.preventDefault();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      closeMenu();
-    };
+  const scrollToTop = (e: React.MouseEvent) => {
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.body.style.overflow = 'auto';
+  };
 
   return (
     <footer className="footer" id="contact">
       <div className="footer-container">
-      <a href="#" onClick={scrollToTop} className="logo-wrapper" aria-label="Домобетон Главная">
+      <div onClick={scrollToTop} className="logo-wrapper" aria-label="Домобетон Главная">
           <Logo />
+        </div>
+        <a href="/privacy" style={{ color: 'var(--accent-color)', fontSize: '0.875rem', textDecoration: 'underline' }}>
+          Политика конфиденциальности
         </a>
         <div className="footer-copyright">
           &copy; 2026 ДОМОБЕТОН. Все права защищены.

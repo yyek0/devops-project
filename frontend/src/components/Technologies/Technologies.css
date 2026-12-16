@@ -1,97 +1,36 @@
 .tech-section {
-  position: relative;
   padding: 140px 20px;
+  background-color: var(--primary-color);
   color: #ffffff;
-  overflow: hidden; 
 }
 
-/* --- МАГИЯ ФОНА --- */
-.tech-backgrounds {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 1;
-}
-
-.tech-bg-image {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-size: cover;
-  background-position: center;
-  opacity: 0;
-  transition: opacity 0.8s ease-in-out, transform 3s ease-out;
-  transform: scale(1.05); 
-}
-
-.tech-bg-image.active {
-  opacity: 1;
-  transform: scale(1); 
-}
-
-.tech-bg-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(180deg, rgba(15,15,15,0.95) 0%, rgba(15,15,15,0.7) 50%, rgba(15,15,15,0.95) 100%);
-  z-index: 2;
-}
-
-/* --- КОНТЕНТ --- */
 .tech-container {
-  position: relative;
   max-width: 1400px;
   margin: 0 auto;
-  z-index: 3; 
 }
 
-.tech-header {
-  margin-bottom: 80px;
-  max-width: 800px;
-}
-
-.tech-header h2 {
-  font-size: 3.2rem;
+.tech-heading {
+  margin: 0 0 60px;
+  font-size: clamp(1.625rem, 7vw, 3.2rem);
   font-weight: 300;
-  margin-bottom: 20px;
   text-transform: uppercase;
   letter-spacing: -1px;
+  overflow-wrap: anywhere;
 }
 
-.tech-header p {
-  font-size: 1.1rem;
-  color: rgba(255, 255, 255, 0.7);
-  line-height: 1.6;
-}
-
-/* --- СЕТКА ДЛЯ ПК --- */
 .tech-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr); /* Заставляем всегда делить на 4 */
-  gap: 0; 
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
   border-top: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 .tech-card {
-  padding: 50px 40px 50px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-  cursor: pointer;
-  transition: all 0.4s ease;
   position: relative;
-}
-
-.tech-card:not(.active) {
-  opacity: 0.5;
-}
-
-.tech-card:hover, .tech-card.active {
-  opacity: 1;
+  padding: 40px 32px 40px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 .tech-card::before {
@@ -105,141 +44,63 @@
   transition: width 0.6s cubic-bezier(0.25, 1, 0.5, 1);
 }
 
-.tech-card.active::before {
+.tech-card:hover::before {
   width: 100%;
 }
 
 .tech-num {
-  font-size: 4rem;
-  font-family: serif;
-  font-weight: 300;
-  color: transparent;
-  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.3);
+  display: block;
   margin-bottom: 20px;
+  font-size: 4rem;
+  font-family: var(--font-digits), serif;
+  font-weight: 300;
   line-height: 1;
-  transition: all 0.4s ease;
-}
-
-.tech-card.active .tech-num {
   color: var(--accent-color);
-  -webkit-text-stroke: 1px var(--accent-color);
 }
 
 .tech-card h3 {
+  margin: 0;
   font-size: 1.2rem;
   font-weight: 600;
-  margin-bottom: 15px;
   letter-spacing: 0.5px;
-  color: #ffffff;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 
-.tech-card p {
-  font-size: 0.95rem;
-  color: rgba(255, 255, 255, 0.7);
-  line-height: 1.6;
-}
-
-/* --- СЛАЙДЕР --- */
-.tech-slider {
-  display: none; /* Прячем слайдер на ПК */
-  position: relative;
-  min-height: 300px;
-}
-
-.tech-controls {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 30px;
-  margin-top: 40px;
-}
-
-.nav-arrow {
-  background: none;
-  border: 1px solid rgba(255,255,255,0.3);
-  color: white;
-  width: 50px;
-  height: 50px;
-  border-radius: 50%;
-  cursor: pointer;
-  font-size: 1.2rem;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  transition: all 0.3s ease;
-}
-
-.nav-arrow:active {
-  background: var(--accent-color);
-  border-color: var(--accent-color);
-}
-
-.progress-dots {
-  display: flex;
-  gap: 12px;
-}
-
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: rgba(255,255,255,0.2);
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.dot.active {
-  background-color: var(--accent-color);
-  transform: scale(1.3);
-}
-
-/* --- АДАПТИВ ДЛЯ ПЛАНШЕТОВ --- */
 @media (max-width: 992px) {
   .tech-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-  .tech-card {
-    padding: 30px 20px 30px 0;
-  }
-  .tech-bg-image {
-    background-position: center 30%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-/* --- АДАПТИВ ДЛЯ ТЕЛЕФОНОВ --- */
 @media (max-width: 768px) {
   .tech-section {
-    padding: 100px 20px;
-  }
-  .tech-header h2 {
-    font-size: 2.2rem;
-  }
-  
-  /* Прячем ПК-сетку и показываем мобильный слайдер */
-  .tech-grid { 
-    display: none; 
-  }
-  .tech-slider {
-    display: block;
+    padding: 72px 20px;
   }
 
-  .tech-bg-image {
-    background-position: center 20%; 
-    transform: scale(1.02); 
-    transition: opacity 0.6s ease-in-out, transform 2s ease-out; 
+  .tech-heading {
+    margin-bottom: 32px;
   }
 
-  .tech-bg-overlay {
-    background: linear-gradient(180deg, rgba(15,15,15,0.95) 0%, rgba(15,15,15,0.8) 50%, rgba(15,15,15,0.95) 100%);
+  .tech-grid {
+    grid-template-columns: 1fr;
   }
-  
-  .tech-slider .tech-card {
-    padding: 0;
-    border: none;
-    pointer-events: none; /* Убираем ховер на мобильной карточке */
+
+  .tech-card {
+    display: flex;
+    align-items: baseline;
+    gap: 20px;
+    padding: 20px 0;
   }
-  
-  .tech-slider .tech-card::before {
-    display: none; /* Прячем верхнюю золотую линию в слайдере */
+
+  .tech-num {
+    margin-bottom: 0;
+    font-size: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tech-card::before {
+    transition: none;
   }
 }

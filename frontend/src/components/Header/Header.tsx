@@ -35,15 +35,15 @@ const Header = () => {
       <div className="header-container">
         
         {/* 2. Оставляем твой обработчик клика, а внутрь передаем компонент Logo */}
-        <a href="#" onClick={scrollToTop} className="logo-wrapper" aria-label="Домобетон Главная">
+        <div onClick={scrollToTop} className="logo-wrapper" aria-label="Домобетон Главная">
           <Logo />
-        </a>
+        </div>
 
         <nav className="desktop-nav">
           <a href="#projects">ПРОЕКТЫ</a>
           <a href="#technologies">ТЕХНОЛОГИИ</a>
           <a href="#about">О КОМПАНИИ</a> 
-          <a href="#reviews">ОТЗЫВЫ</a>
+          <a href="#reviews">НАШИ КЛИЕНТЫ</a>
           <a href="#contacts">КОНТАКТЫ</a>
         </nav>
 
@@ -62,7 +62,7 @@ const Header = () => {
           <a href="#projects" onClick={closeMenu}>ПРОЕКТЫ</a>
           <a href="#technologies" onClick={closeMenu}>ТЕХНОЛОГИИ</a>
           <a href="#about" onClick={closeMenu}>О КОМПАНИИ</a>
-          <a href="#reviews" onClick={closeMenu}>ОТЗЫВЫ</a>
+          <a href="#reviews" onClick={closeMenu}>НАШИ КЛИЕНТЫ</a>
           <a href="#contacts" onClick={closeMenu}>КОНТАКТЫ</a>
           <a href="#lead-form" className="btn-mobile-nav" onClick={closeMenu}>ОБСУДИТЬ ПРОЕКТ</a>
         </nav>

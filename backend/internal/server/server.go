@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
-	"github.com/yyek0/stroydom-website/internal/handler"
+	"github.com/yyek0/domobeton-website/internal/handler"
 	"go.uber.org/zap"
 )
 
@@ -26,7 +26,7 @@ func NewServer(httpHandler *handler.Handlers) *Server {
 
 func setCORSHeaders(w http.ResponseWriter) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 }
 
@@ -90,12 +90,47 @@ func (s *Server) StartServer() error {
 	router.Use(s.RecoveryMiddleware)
 	router.Use(s.CORSMiddleware)
 	router.Use(s.LoggingMiddleware)
+	readLeadsAndTasks := s.httpHandlers.AuthRequiredWithServiceKey("admin", "manager", "accountant")
+	manageLeadsAndTasks := s.httpHandlers.AuthRequiredWithServiceKey("admin", "manager")
+	manageLeadsWithJWT := s.httpHandlers.AuthRequired("admin", "manager")
+	deleteLeads := s.httpHandlers.AuthRequiredWithServiceKey("admin")
+	adminOnly := s.httpHandlers.AuthRequired("admin")
 
+	router.Path("/api/analytics").Methods("GET", "OPTIONS").Handler(manageLeadsWithJWT(http.HandlerFunc(s.httpHandlers.HandleAnalytics)))
 	router.Path("/api/health").Methods("GET", "OPTIONS").HandlerFunc(s.httpHandlers.HandleCheckHealth)
 	router.Path("/api/leads").Methods("POST", "OPTIONS").HandlerFunc(s.httpHandlers.HandleCreateLead)
-	router.Path("/api/leads").Methods("GET", "OPTIONS").Queries("id", "{id}").HandlerFunc(s.httpHandlers.HandleGetLead)
-	router.Path("/api/leads").Methods("GET", "OPTIONS").HandlerFunc(s.httpHandlers.HandleGetAllLeads)
-	router.Path("/api/leads").Methods("DELETE", "OPTIONS").Queries("id", "{id}").HandlerFunc(s.httpHandlers.HandleDeleteLead)
+	router.Path("/api/leads").Methods("GET", "OPTIONS").Queries("id", "{id}").Handler(readLeadsAndTasks(http.HandlerFunc(s.httpHandlers.HandleGetLead)))
+	router.Path("/api/leads").Methods("GET", "OPTIONS").Handler(readLeadsAndTasks(http.HandlerFunc(s.httpHandlers.HandleGetAllLeads)))
+	router.Path("/api/leads").Methods("PATCH", "OPTIONS").Handler(manageLeadsAndTasks(http.HandlerFunc(s.httpHandlers.HandlePatchLead)))
+	router.Path("/api/leads").Methods("DELETE", "OPTIONS").Handler(deleteLeads(http.HandlerFunc(s.httpHandlers.HandleDeleteLead)))
+	router.Path("/api/leads/manual").Methods("POST", "OPTIONS").Handler(manageLeadsWithJWT(http.HandlerFunc(s.httpHandlers.HandleCreateManualLead)))
+	router.Path("/api/leads/check-phone").Methods("GET", "OPTIONS").Handler(manageLeadsWithJWT(http.HandlerFunc(s.httpHandlers.HandleCheckLeadPhone)))
+	router.Path("/api/leads/comments").Methods("GET", "OPTIONS").Handler(readLeadsAndTasks(http.HandlerFunc(s.httpHandlers.HandleGetLeadComments)))
+	router.Path("/api/leads/comments").Methods("POST", "OPTIONS").Handler(manageLeadsAndTasks(http.HandlerFunc(s.httpHandlers.HandleCreateLeadComment)))
+	router.Path("/api/leads/events").Methods("GET", "OPTIONS").Handler(readLeadsAndTasks(http.HandlerFunc(s.httpHandlers.HandleGetLeadEvents)))
+	router.Path("/api/tasks").Methods("POST", "OPTIONS").Handler(manageLeadsAndTasks(http.HandlerFunc(s.httpHandlers.HandleCreateTask)))
+	router.Path("/api/tasks").Methods("GET", "OPTIONS").Handler(readLeadsAndTasks(http.HandlerFunc(s.httpHandlers.HandleGetTasks)))
+	router.Path("/api/tasks").Methods("PATCH", "OPTIONS").Handler(manageLeadsAndTasks(http.HandlerFunc(s.httpHandlers.HandlePatchTask)))
+	router.Path("/api/tasks").Methods("DELETE", "OPTIONS").Handler(manageLeadsAndTasks(http.HandlerFunc(s.httpHandlers.HandleDeleteTask)))
+	router.Path("/api/auth/register").Methods("POST", "OPTIONS").HandlerFunc(s.httpHandlers.HandleRegister)
+	router.Path("/api/auth/login").Methods("POST", "OPTIONS").HandlerFunc(s.httpHandlers.HandleLogin)
+	router.Path("/api/users/me").Methods("GET", "OPTIONS").Handler(s.httpHandlers.AuthRequired()(http.HandlerFunc(s.httpHandlers.HandleMe)))
+	router.Path("/api/users/me/theme").Methods("PATCH", "OPTIONS").Handler(s.httpHandlers.AuthRequired()(http.HandlerFunc(s.httpHandlers.HandleSetDashboardTheme)))
+	router.Path("/api/users").Methods("GET", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleListUsers)))
+	router.Path("/api/users").Methods("PATCH", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandlePatchUser)))
+	router.Path("/api/users/reset-password").Methods("POST", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleResetUserPassword)))
+	router.Path("/api/invites").Methods("POST", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleCreateInvite)))
+	router.Path("/api/invites").Methods("GET", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleListInvites)))
+	router.Path("/api/invites").Methods("DELETE", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleRevokeInvite)))
+	router.Path("/api/ai/providers").Methods("GET", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleGetAIProviders)))
+	router.Path("/api/ai/providers").Methods("POST", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleCreateAIProvider)))
+	router.Path("/api/ai/providers").Methods("PATCH", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandlePatchAIProvider)))
+	router.Path("/api/ai/providers").Methods("DELETE", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleDeleteAIProvider)))
+	router.Path("/api/ai/providers/test").Methods("POST", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleTestAIProvider)))
+	router.Path("/api/ai/prompts").Methods("GET", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleGetAIPrompts)))
+	router.Path("/api/ai/prompts").Methods("POST", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleCreateAIPrompt)))
+	router.Path("/api/ai/prompts/activate").Methods("POST", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleActivateAIPrompt)))
+	router.Path("/api/ai/logs").Methods("GET", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleGetAILogs)))
 
 	srv := &http.Server{
 		Addr:    os.Getenv("PORT"),

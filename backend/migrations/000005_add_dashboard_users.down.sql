@@ -1,0 +1,3 @@
+ALTER TABLE leads DROP COLUMN IF EXISTS referral_id;
+DROP TABLE IF EXISTS invite_codes;
+DROP TABLE IF EXISTS users;

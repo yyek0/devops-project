@@ -13,10 +13,10 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 
-	"github.com/yyek0/stroydom-website/internal/database"
-	"github.com/yyek0/stroydom-website/internal/handler"
-	"github.com/yyek0/stroydom-website/internal/logger"
-	"github.com/yyek0/stroydom-website/internal/server"
+	"github.com/yyek0/domobeton-website/internal/database"
+	"github.com/yyek0/domobeton-website/internal/handler"
+	"github.com/yyek0/domobeton-website/internal/logger"
+	"github.com/yyek0/domobeton-website/internal/server"
 )
 
 func main() {
@@ -27,10 +27,10 @@ func main() {
 	appLogger := logger.InitLogger()
 	defer appLogger.Sync()
 
-	// ЧИТАЕМ ПРАВИЛЬНУЮ ПЕРЕМЕННУЮ (которая есть в docker-compose)
-	connString := os.Getenv("DATABASE_URL")
+	// ЧИТАЕМ ПРАВИЛЬНУЮ ПЕРЕМЕННУЮ (которая есть в твоём .env)
+	connString := os.Getenv("DB_CONN") // <-- Было DATABASE_URL, стало DB_CONN
 	if connString == "" {
-		appLogger.Fatal("DATABASE_URL пустой!")
+		appLogger.Fatal("DB_CONN пустой!") // <-- Тоже поправь для логов
 	}
 
 	db, err := database.NewDatabase(context.Background(), connString)
@@ -55,7 +55,7 @@ func main() {
 	appLogger.Info("Таблицы успешно созданы (или уже существуют)!")
 	// --- МАГИЯ МИГРАЦИЙ ЗАКОНЧИЛАСЬ ---
 
-	myHandlers := handler.NewHandler(db, appLogger)
+	myHandlers := handler.NewHandler(db, appLogger, os.Getenv("RELAY_URL"), os.Getenv("RELAY_SECRET"), os.Getenv("JWT_SECRET"))
 	myServer := server.NewServer(myHandlers)
 
 	appLogger.Info("Сервер успешно запущен")

@@ -1,0 +1,82 @@
+.account-page {
+  box-sizing: border-box;
+  display: grid;
+  min-height: 100dvh;
+  align-items: center;
+  justify-items: center;
+  padding: 24px;
+}
+
+.account-panel {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  padding: clamp(24px, 7vw, 40px);
+  border: 1px solid #ddd;
+  border-radius: 16px;
+  background: var(--surface-color);
+  overflow-wrap: anywhere;
+}
+
+.account-panel h1 {
+  margin: 0 0 24px;
+  font-size: clamp(28px, 6vw, 36px);
+}
+
+.account-panel p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.account-form,
+.account-form label {
+  display: grid;
+  gap: 8px;
+}
+
+.account-form {
+  gap: 16px;
+}
+
+.account-form input,
+.account-form button {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+.account-form input {
+  border: 1px solid #888;
+  color: var(--primary-color);
+  background: var(--surface-color);
+}
+
+.account-form button {
+  border: 1px solid transparent;
+  color: #fff;
+  background: var(--emerald-color);
+  cursor: pointer;
+}
+
+.account-form button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.account-panel :focus-visible {
+  outline: 2px solid var(--emerald-color);
+  outline-offset: 2px;
+}
+
+.account-panel .account-placeholder {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid #ddd;
+}
+
+.account-error {
+  color: #a41414;
+}

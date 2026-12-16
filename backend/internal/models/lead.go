@@ -6,11 +6,28 @@ import (
 	"unicode/utf8"
 )
 
+type LeadAttribution struct {
+	UTMSource   string `json:"utm_source,omitempty"`
+	UTMMedium   string `json:"utm_medium,omitempty"`
+	UTMCampaign string `json:"utm_campaign,omitempty"`
+	UTMContent  string `json:"utm_content,omitempty"`
+	UTMTerm     string `json:"utm_term,omitempty"`
+	YCLID       string `json:"yclid,omitempty"`
+	Referrer    string `json:"referrer,omitempty"`
+	LandingPage string `json:"landing_page,omitempty"`
+}
+
 type Lead struct {
-	ID        int       `json:"id"`
-	Name      string    `json:"name"`
-	Phone     string    `json:"phone"`
-	CreatedAt time.Time `json:"time"`
+	LeadAttribution
+	ID        int        `json:"id"`
+	Name      string     `json:"name"`
+	Phone     string     `json:"phone"`
+	Project   string     `json:"project,omitempty"`
+	Status    string     `json:"status"`
+	Source    string     `json:"source"`
+	Pinned    bool       `json:"pinned"`
+	CreatedAt time.Time  `json:"time"`
+	ConsentAt *time.Time `json:"-"`
 }
 
 var (
@@ -30,9 +47,14 @@ func (l *Lead) Validate() error {
 	if l.Name == "" || l.Phone == "" {
 		return ErrEmptyField
 	}
+	if err := ValidateLeadName(l.Name); err != nil {
+		return err
+	}
+	return ValidateLeadPhone(l.Phone)
+}
 
-	nameLength := utf8.RuneCountInString(l.Name)
-
+func ValidateLeadName(name string) error {
+	nameLength := utf8.RuneCountInString(name)
 	if nameLength < 2 {
 		return ErrTooShortUserName
 	}
@@ -41,11 +63,14 @@ func (l *Lead) Validate() error {
 		return ErrTooLongUserName
 	}
 
-	if !nameRegex.MatchString(l.Name) {
+	if !nameRegex.MatchString(name) {
 		return ErrInvalidName
 	}
+	return nil
+}
 
-	if !phoneRegex.MatchString(l.Phone) {
+func ValidateLeadPhone(phone string) error {
+	if !phoneRegex.MatchString(phone) {
 		return ErrInvalidPhone
 	}
 

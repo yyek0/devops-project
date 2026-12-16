@@ -1,25 +1,28 @@
 import type { ILead } from '../types';
+import { getAttribution } from '../utils/utm';
 
-
-// Пока работаем локально, стучимся на порт 8080, где крутится твой Go-сервер
-// const API_URL = 'http://localhost:8080/api';
-
-export const submitLead = async (leadData: ILead) => {
+export const submitLead = async (leadData: ILead & { consent: true }) => {
   try {
     const response = await fetch(`/api/leads`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(leadData),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...getAttribution(), ...leadData }),
     });
 
     if (!response.ok) {
       throw new Error('Ошибка сервера при отправке заявки');
     }
 
-    // Твой Go-бэкенд возвращает JSON, мы его парсим
-    return await response.json();
+    const data = await response.json();
+
+    const msg = `Новая заявка\nИмя: ${leadData.name}\nТелефон: ${leadData.phone}\nПроект: ${leadData.project ?? '—'}`;
+    fetch('/relay/notify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg }),
+    }).catch(() => {});
+
+    return data;
   } catch (error) {
     console.error('Ошибка при отправке лида:', error);
     throw error;

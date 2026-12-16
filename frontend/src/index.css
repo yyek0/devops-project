@@ -2,11 +2,27 @@
 
 @font-face {
   font-family: 'Aktifo-A';
-  src: url('/fonts/AKTIFO-A-BOLD_0.ttf') format('ttf'), /* Путь к твоему файлу */
-       url('/fonts/AKTIFO-A-BOLD_0.ttf') format('ttf');
+  src: url('./fonts/AKTIFO-A-BOLD_0.ttf') format('truetype');
   font-weight: 700; /* Укажи вес файла (например, 400 для обычного, 700 для жирного) */
   font-style: normal;
   font-display: swap; /* Чтобы текст не мигал при загрузке */
+}
+
+@font-face {
+  font-family: 'Manrope Headings';
+  src: url('./fonts/manrope/Manrope-Variable.ttf') format('truetype');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Manrope Digits';
+  src: url('./fonts/manrope/Manrope-Variable.ttf') format('truetype');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0030-0039, U+00B2-00B3, U+00B9;
 }
 
 html {
@@ -25,6 +41,7 @@ html {
 }
 
 :root {
+  --emerald-color: #087455;
   /* Новая премиальная палитра */
   --primary-color: #111111;    /* Глубокий графитовый */
   --accent-color: #CBA57A;     /* Приглушенный золотисто-бежевый */
@@ -33,8 +50,9 @@ html {
   --surface-color: #FFFFFF;
   --text-muted: #888888;
 
-  --font-heading: 'Aktifo-A', sans-serif;
-  --font-body: 'Inter', sans-serif;
+  --font-heading: 'Manrope Headings', sans-serif;
+  --font-digits: 'Manrope Digits';
+  --font-body: var(--font-digits), 'Inter', sans-serif;
   --font-handwriting: 'Caveat', cursive;
   
   --transition-smooth: 0.4s cubic-bezier(0.16, 1, 0.3, 1); /* Более дорогая, "тягучая" анимация */
@@ -45,7 +63,7 @@ html, body {
   margin: 0;
   padding: 0;
   overflow-x: hidden;
-  font-family: 'Manrope', sans-serif; /* Manrope выглядит намного современнее и дороже Inter */
+  font-family: var(--font-digits), 'Manrope', sans-serif;
   background-color: var(--bg-color);
   color: var(--primary-color);
   -webkit-font-smoothing: antialiased;
@@ -84,7 +102,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 button {
-  font-family: var(--font-heading);
+  font-family: var(--font-digits), 'Aktifo-A', sans-serif;
 }
 
 input, textarea {

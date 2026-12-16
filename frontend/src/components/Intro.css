@@ -1,0 +1,48 @@
+.intro-section {
+  padding: 120px 20px;
+  background-color: #fff;
+  color: #2b2b2b;
+  text-align: center;
+}
+
+.intro-content {
+  --liquid-glass-inset-block: -28px;
+  --liquid-glass-inset-inline: -12px;
+  display: grid;
+  max-width: 900px;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+
+.intro-heading {
+  margin: 0 0 12px;
+  font-size: clamp(3.5rem, 8vw, 6.5rem);
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+@media (max-width: 600px) {
+  .intro-section {
+    padding: 76px 16px;
+  }
+
+  .intro-content {
+    --liquid-glass-inset-block: -16px;
+    --liquid-glass-inset-inline: -8px;
+    --liquid-glass-blur: 12px;
+  }
+
+  .intro-heading {
+    margin-bottom: 8px;
+    font-size: clamp(1.75rem, 9vw, 3.125rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-heading {
+    /* Apply preference changes even while Motion has inline styles. */
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

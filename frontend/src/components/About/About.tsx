@@ -1,120 +1,98 @@
-import { useState } from 'react';
+import { Fragment, useRef, useSyncExternalStore } from 'react';
+import { motion, stagger, type Variants } from 'framer-motion';
 import './About.css';
 
-const stages = [
-  {
-    id: 1,
-    num: '01',
-    title: 'КОНЦЕПЦИЯ И СМЕТА',
-    subtitle: 'Анализ рельефа и фиксация цены',
-    desc: 'Создаем эскизный проект и утверждаем подробную смету. Итоговая сумма фиксируется в договоре и гарантированно не меняется до конца стройки.'
+const videoSrc = '/media/house-assembly.mp4';
+const posterSrc = '/media/house-assembly-poster.webp';
+const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
+const headingWords = 'Показываем состав проекта, этапы работ и решения до начала строительства.'.split(' ');
+
+const subscribeToReducedMotion = (onChange: () => void) => {
+  const preference = window.matchMedia(reducedMotionQuery);
+  preference.addEventListener('change', onChange);
+  return () => preference.removeEventListener('change', onChange);
+};
+
+const prefersReducedMotion = () => window.matchMedia(reducedMotionQuery).matches;
+
+const revealHeading: Variants = {
+  visible: { transition: { delayChildren: stagger(0.075) } },
+};
+
+const revealWord: Variants = {
+  hidden: { opacity: 0, y: 18 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.48, ease: 'easeOut' } },
+  still: { opacity: 1, y: 0, transition: { duration: 0 } },
+};
+
+const revealVideo: Variants = {
+  hidden: { opacity: 0, '--about-video-offset': '48px' },
+  visible: {
+    opacity: 1,
+    '--about-video-offset': '0px',
+    transition: { duration: 0.7, ease: 'easeOut' },
   },
-  {
-    id: 2,
-    num: '02',
-    title: 'ПРОЕКТИРОВАНИЕ',
-    subtitle: 'Архитектура и инженерия',
-    desc: 'Разрабатываем конструктивные решения и создаем точную 3D-модель со всеми скрытыми инженерными сетями (BIM-проектирование).'
-  },
-  {
-    id: 3,
-    num: '03',
-    title: 'СТРОИТЕЛЬСТВО',
-    subtitle: 'Монолит и строгий технадзор',
-    desc: 'Возводим каркас из бетона класса B30, устанавливаем панорамные системы и выполняем черновую или премиальную отделку.'
-  },
-  {
-    id: 4,
-    num: '04',
-    title: 'СДАЧА ОБЪЕКТА',
-    subtitle: 'Ключи и гарантия',
-    desc: 'Передаем вам ключи от полностью готового дома вместе с детальной исполнительной документацией и официальным гарантийным сертификатом.'
-  }
-];
+  still: { opacity: 1, '--about-video-offset': '0px', transition: { duration: 0 } },
+};
 
 const About = () => {
-  // По умолчанию заполнен первый этап (1/4 линии)
-  const [hoveredStep, setHoveredStep] = useState(1);
+  const reduceMotion = useSyncExternalStore(subscribeToReducedMotion, prefersReducedMotion);
+  const video = useRef<HTMLVideoElement>(null);
+  const playbackStarted = useRef(false);
 
   return (
-    <section id="about" className="about-section">
-      <div className="about-watermark">LEGACY</div>
-      
+    <section id="about" className="about-section" aria-labelledby="about-heading">
       <div className="about-container">
-        
-        {/* Верхняя часть (О компании) остается без изменений */}
-        <div className="about-intro">
-          <div className="about-text">
-            <h2>СОЗДАЕМ АРХИТЕКТУРНОЕ НАСЛЕДИЕ</h2>
-            <p className="about-lead">
-              Мы — бутиковое строительное бюро, специализирующееся на монолитных домах премиум-класса в современном стиле.
-            </p>
-            <p>
-              Наша философия проста: мы строим так, чтобы дом переходил по наследству. Никаких компромиссов в материалах, прозрачная документация на каждом этапе и команда перфекционистов, которая живет своим делом.
-            </p>
-            <div className="about-stats">
-              <div className="stat-item">
-                <span className="stat-num">12</span>
-                <span className="stat-label">Лет на рынке</span>
-              </div>
-              <div className="stat-item">
-                <span className="stat-num">48</span>
-                <span className="stat-label">Готовых вилл</span>
-              </div>
-            </div>
-          </div>
-          <div className="about-image-wrapper">
-            <div className="image-frame">
-              <img 
-                src="https://images.unsplash.com/photo-1503387762-592deb58ef4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80" 
-                alt="Проектирование архитектуры" 
-              />
-            </div>
-          </div>
-        </div>
+        <motion.h2
+          id="about-heading"
+          className="about-heading"
+          variants={revealHeading}
+          initial={reduceMotion ? false : 'hidden'}
+          animate={reduceMotion ? 'still' : undefined}
+          whileInView={reduceMotion ? undefined : 'visible'}
+          viewport={{ once: true, amount: 0.35 }}
+        >
+          {headingWords.map((word, index) => (
+            <Fragment key={`${word}-${index}`}>
+              {index > 0 && ' '}
+              <motion.span className="about-heading-word" variants={revealWord}>
+                {word}
+              </motion.span>
+            </Fragment>
+          ))}
+        </motion.h2>
 
-        {/* --- ЧИСТАЯ ЛИНИЯ ЭТАПОВ РАБОТЫ --- */}
-        <div className="about-stages-wrapper">
-          <h3 className="stages-title">КАК МЫ РАБОТАЕМ</h3>
-          
-          {/* Если мышка уходит с блока, возвращаем заполнение к 1 этапу */}
-          <div className="clean-timeline" onMouseLeave={() => setHoveredStep(1)}>
-            
-            {/* Та самая общая линия на фоне */}
-            <div className="timeline-track">
-              <div 
-                className="timeline-fill" 
-                style={{ width: `${(hoveredStep / stages.length) * 100}%` }}
-              ></div>
-            </div>
+        <motion.div
+          className="about-video-card"
+          variants={revealVideo}
+          initial={reduceMotion ? false : 'hidden'}
+          animate={reduceMotion ? 'still' : undefined}
+          whileInView={reduceMotion ? undefined : 'visible'}
+          viewport={{ once: true, amount: 0.25 }}
+          onAnimationComplete={(animation) => {
+            const player = video.current;
+            if (animation !== 'visible' || reduceMotion || playbackStarted.current || !player) return;
 
-            <div className="timeline-grid">
-              {stages.map((stage, index) => {
-                const stepNumber = index + 1;
-                // Этап считается "активным", если его номер меньше или равен текущему наведению
-                const isActive = hoveredStep >= stepNumber;
-
-                return (
-                  <div 
-                    className={`timeline-col ${isActive ? 'active' : ''}`} 
-                    key={stage.id}
-                    onMouseEnter={() => setHoveredStep(stepNumber)}
-                    onClick={() => setHoveredStep(stepNumber)} // <--- ДОБАВЛЕНО ДЛЯ ТЕЛЕФОНОВ
-                >
-                    {/* Точка-узелок на линии */}
-                    <div className="timeline-node"></div>
-                    
-                    <div className="timeline-num">{stage.num}</div>
-                    <h4 className="timeline-title">{stage.title}</h4>
-                    <p className="timeline-subtitle">{stage.subtitle}</p>
-                    <p className="timeline-desc">{stage.desc}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
+            playbackStarted.current = true;
+            void player.play().catch(() => {
+              // Leave the poster visible when autoplay is blocked.
+            });
+          }}
+        >
+          {reduceMotion ? (
+            <img src={posterSrc} alt="3D-модель дома" loading="lazy" />
+          ) : (
+            <video
+              ref={video}
+              src={videoSrc}
+              poster={posterSrc}
+              preload="none"
+              muted
+              playsInline
+              aria-label="3D-модель дома разбирается на панели"
+            />
+          )}
+        </motion.div>
       </div>
     </section>
   );
