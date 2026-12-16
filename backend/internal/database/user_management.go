@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/yyek0/domobeton-website/internal/models"
+	"github.com/yyek0/devops-project/backend/internal/models"
 )
 
 func (db *PostgresDB) ListUsers(ctx context.Context) ([]models.ManagedUser, error) {

@@ -5,7 +5,7 @@ import (
 	_ "embed"
 	"time"
 
-	"github.com/yyek0/domobeton-website/internal/models"
+	"github.com/yyek0/devops-project/backend/internal/models"
 )
 
 //go:embed analytics_query.sql

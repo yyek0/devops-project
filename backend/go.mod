@@ -1,4 +1,4 @@
-module github.com/yyek0/domobeton-website
+module github.com/yyek0/devops-project/backend
 
 go 1.25.0
 

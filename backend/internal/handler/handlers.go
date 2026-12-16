@@ -1,11 +1,10 @@
 package handler
 
 import (
-	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html"
 	"io"
 	"net/http"
 	"os"
@@ -14,20 +13,18 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/yyek0/domobeton-website/internal/ai"
-	"github.com/yyek0/domobeton-website/internal/database"
-	"github.com/yyek0/domobeton-website/internal/models"
+	"github.com/yyek0/devops-project/backend/internal/ai"
+	"github.com/yyek0/devops-project/backend/internal/database"
+	"github.com/yyek0/devops-project/backend/internal/models"
 	"go.uber.org/zap"
 )
 
 type Handlers struct {
-	Database    database.Storage
-	AI          *ai.Service
-	Logger      *zap.Logger
-	RelayURL    string
-	RelaySecret string
-	jwtSecret   []byte
-	serviceKey  []byte
+	Database   database.Storage
+	AI         *ai.Service
+	Logger     *zap.Logger
+	jwtSecret  []byte
+	serviceKey []byte
 }
 
 const maxLeadProjectLength = 100
@@ -76,20 +73,20 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	json.NewEncoder(w).Encode(value)
 }
 
-func NewHandler(db database.Storage, lg *zap.Logger, relayURL, relaySecret, jwtSecret string) *Handlers {
+func NewHandler(db database.Storage, lg *zap.Logger, jwtSecret string) *Handlers {
 	return &Handlers{
-		Database:    db,
-		AI:          ai.NewService(db, os.Getenv("AI_ENCRYPTION_KEY"), lg),
-		Logger:      lg,
-		RelayURL:    relayURL,
-		RelaySecret: relaySecret,
-		jwtSecret:   []byte(jwtSecret),
-		serviceKey:  []byte(os.Getenv("SERVICE_KEY")),
+		Database:   db,
+		AI:         ai.NewService(db, os.Getenv("AI_ENCRYPTION_KEY"), lg),
+		Logger:     lg,
+		jwtSecret:  []byte(jwtSecret),
+		serviceKey: []byte(os.Getenv("SERVICE_KEY")),
 	}
 }
 
 func (h *Handlers) HandleCheckHealth(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
 	if err := h.Database.Ping(ctx); err != nil {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
@@ -100,8 +97,7 @@ func (h *Handlers) HandleCheckHealth(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) HandleCreateLead(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		models.Lead
-		Message json.RawMessage `json:"message"`
-		Consent bool            `json:"consent"`
+		Consent bool `json:"consent"`
 	}
 	if err := decodeJSONBody(r, &input); err != nil {
 		h.respondWithError(w, "Не удалось сохранить заявку", http.StatusBadRequest, err)
@@ -159,123 +155,16 @@ func (h *Handlers) HandleCreateLead(w http.ResponseWriter, r *http.Request) {
 
 	h.Logger.Info("Заявка успешно создана",
 		zap.Int("lead_id", id),
-		zap.String("name", lead.Name),
 	)
 
 	lead.ID = id
 
-	if sheetsURL := os.Getenv("SHEETS_URL"); sheetsURL != "" {
-		go func() {
-			var message string
-			if len(input.Message) > 0 {
-				if err := json.Unmarshal(input.Message, &message); err != nil {
-					h.Logger.Warn("sheets: неверный формат сообщения", zap.Error(err))
-					return
-				}
-			}
-
-			body, err := json.Marshal(map[string]any{
-				"id":         lead.ID,
-				"name":       lead.Name,
-				"phone":      lead.Phone,
-				"message":    message,
-				"project":    lead.Project,
-				"created_at": lead.CreatedAt.Format(time.RFC3339),
-			})
-			if err != nil {
-				h.Logger.Warn("sheets: не удалось подготовить заявку", zap.Error(err))
-				return
-			}
-
-			client := &http.Client{
-				Timeout: 10 * time.Second,
-			}
-			resp, err := client.Post(sheetsURL, "application/json", bytes.NewReader(body))
-			if err != nil {
-				if cause := errors.Unwrap(err); cause != nil {
-					err = cause
-				}
-				h.Logger.Warn("sheets: не удалось отправить заявку", zap.Error(err))
-				return
-			}
-			if resp.StatusCode != http.StatusOK {
-				h.Logger.Warn("sheets: неожиданный статус", zap.Int("lead_id", lead.ID), zap.Int("status", resp.StatusCode))
-			} else {
-				h.Logger.Info("sheets: получен успешный ответ", zap.Int("lead_id", lead.ID))
-			}
-			if err := resp.Body.Close(); err != nil {
-				h.Logger.Warn("sheets: не удалось закрыть ответ", zap.Error(err))
-			}
-		}()
-	}
-
-	h.notifyLead(lead, "")
+	lead.Status = "new"
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"status":  "success",
 		"message": "Заявка успешно создана",
 		"data":    lead,
 	})
-}
-
-var relayClient = &http.Client{Timeout: 10 * time.Second}
-
-func (h *Handlers) notifyLead(lead models.Lead, sourceLabel string) {
-	var endpoint, secret string
-	switch {
-	case h.RelayURL != "":
-		endpoint = strings.TrimRight(h.RelayURL, "/") + "/notify"
-		secret = h.RelaySecret
-	case sourceLabel != "":
-		// The website sends its own notifications through this same relay route.
-		endpoint = "https://domobeton.ru/relay/notify"
-	default:
-		return
-	}
-	go func() {
-		phone := lead.Phone
-		digits := strings.TrimPrefix(phone, "+")
-		if len(digits) == 11 && (digits[0] == '7' || strings.HasPrefix(phone, "8")) {
-			phone = fmt.Sprintf("+7 %s %s %s %s", digits[1:4], digits[4:7], digits[7:9], digits[9:11])
-		}
-		createdAt := lead.CreatedAt.In(dashboardTimeZone).Format("15:04 02.01")
-		projectLine, sourceLine := "", ""
-		if lead.Project != "" {
-			projectLine = "\n" + html.EscapeString(lead.Project)
-		}
-		if sourceLabel != "" {
-			sourceLine = "\nИсточник: " + html.EscapeString(sourceLabel)
-		}
-		message := fmt.Sprintf(
-			"<b>Заявка %d</b>\n\n<code>%s</code>%s%s\n<blockquote>%s\n%s</blockquote>",
-			lead.ID, html.EscapeString(phone), projectLine, sourceLine, html.EscapeString(lead.Name), createdAt,
-		)
-		body, _ := json.Marshal(map[string]string{"message": message})
-		h.sendLeadNotification(endpoint, secret, lead.ID, body)
-	}()
-}
-
-func (h *Handlers) sendLeadNotification(endpoint, secret string, leadID int, body []byte) {
-	req, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(body))
-	if err != nil {
-		h.Logger.Warn("relay: не удалось создать запрос", zap.Int("lead_id", leadID), zap.Error(err))
-		return
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if secret != "" {
-		req.Header.Set("X-Relay-Secret", secret)
-	}
-	resp, err := relayClient.Do(req)
-	if err != nil {
-		h.Logger.Warn("relay: не удалось отправить запрос", zap.Int("lead_id", leadID), zap.Error(err))
-		return
-	}
-	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 8<<10))
-	if resp.StatusCode != http.StatusOK {
-		h.Logger.Warn("relay: неожиданный статус", zap.Int("lead_id", leadID), zap.Int("status", resp.StatusCode))
-		return
-	}
-	h.Logger.Info("relay: уведомление принято", zap.Int("lead_id", leadID))
 }
 
 func (h *Handlers) HandleGetLead(w http.ResponseWriter, r *http.Request) {

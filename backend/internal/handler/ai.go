@@ -8,9 +8,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/yyek0/domobeton-website/internal/ai"
-	"github.com/yyek0/domobeton-website/internal/database"
-	"github.com/yyek0/domobeton-website/internal/models"
+	"github.com/yyek0/devops-project/backend/internal/ai"
+	"github.com/yyek0/devops-project/backend/internal/database"
+	"github.com/yyek0/devops-project/backend/internal/models"
 )
 
 type aiProviderInput struct {

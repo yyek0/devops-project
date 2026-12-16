@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/yyek0/domobeton-website/internal/models"
+	"github.com/yyek0/devops-project/backend/internal/models"
 )
 
 const storedPhoneDigits = `regexp_replace(phone, '[^0-9]', '', 'g')`

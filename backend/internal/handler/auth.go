@@ -12,8 +12,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/yyek0/domobeton-website/internal/database"
-	"github.com/yyek0/domobeton-website/internal/models"
+	"github.com/yyek0/devops-project/backend/internal/database"
+	"github.com/yyek0/devops-project/backend/internal/models"
 	"golang.org/x/crypto/bcrypt"
 )
 

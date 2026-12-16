@@ -1,33 +1,18 @@
-.PHONY: up down logs restart
+.PHONY: up down logs restart check load
 
-# Включаем сам Докер в системе и поднимаем контейнеры
 up:
-	@echo "Запускаем службу Docker и поднимаем проект..."
-	docker compose up -d
-	@echo "Бэкенд лендинга готов к работе!"
+	docker compose up -d --build --wait
 
-# Аккуратно тушим контейнеры
 down:
-	@echo "Останавливаем проект..."
 	docker compose down
-	@echo "Проект остановлен. Можно отдыхать!"
 
-# Следить за логами бэкенда в реальном времени (выход на Ctrl+C)
 logs:
-	docker logs -f domobeton_backend
+	docker compose logs -f app
 
-# Быстро перезагрузить проект, если внес изменения
 restart: down up
 
-front:
-	@echo "Запускаем фронтенд..."
-	cd frontend && npm run dev
+check:
+	cd backend && go vet ./... && go test ./...
 
-# УЛЬТИМАТИВНАЯ КОМАНДА: Запустить всё вместе
-# (Сначала поднимает Докер в фоне, затем запускает фронт в текущем окне)
-dev: up
-	@echo "Запускаем фронтенд..."
-	cd frontend && npm run dev
-
-ngrok: 
-	ngrok http 5173 --host-header="localhost:5173"
+load:
+	python3 tests/load.py

@@ -1,20 +1,17 @@
-# Секреты
 .env
-
-# Бинарники (результаты сборки Go)
+.env.*
+!.env.example
+node_modules/
+dist/
+bin/
+logs/
+*.log
 *.exe
-*.exe~
-*.dll
-*.so
-*.dylib
 *.test
 *.out
-bin/
-
-# IDE и системные файлы
-.idea/
+*.tar
+*.tar.gz
 .vscode/
+.idea/
 .DS_Store
-
-# Логи
-logs/
+Thumbs.db

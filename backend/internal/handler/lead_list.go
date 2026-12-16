@@ -10,7 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/yyek0/domobeton-website/internal/models"
+	"github.com/yyek0/devops-project/backend/internal/models"
 )
 
 var dashboardTimeZone = time.FixedZone("UTC+5", 5*60*60)
@@ -59,7 +59,7 @@ func (h *Handlers) HandleCreateManualLead(w http.ResponseWriter, r *http.Request
 		h.respondWithError(w, "Неверный формат данных", http.StatusBadRequest, err)
 		return
 	}
-	label, ok := manualLeadSources[input.Source]
+	_, ok := manualLeadSources[input.Source]
 	if !ok {
 		h.respondWithError(w, "Выберите источник заявки", http.StatusBadRequest, errors.New("invalid manual lead source"))
 		return
@@ -86,7 +86,6 @@ func (h *Handlers) HandleCreateManualLead(w http.ResponseWriter, r *http.Request
 		h.respondWithError(w, "Не удалось сохранить заявку", http.StatusInternalServerError, err)
 		return
 	}
-	h.notifyLead(lead, label)
 	writeJSON(w, http.StatusCreated, map[string]any{"status": "success", "data": lead})
 }
 

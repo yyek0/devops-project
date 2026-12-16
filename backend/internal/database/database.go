@@ -5,14 +5,9 @@ import (
 	"errors"
 	"time"
 
-	_ "github.com/golang-migrate/migrate/v4/database/postgres"
-	_ "github.com/golang-migrate/migrate/v4/source/file"
-
-	"github.com/golang-migrate/migrate/v4"
-
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/yyek0/domobeton-website/internal/models"
+	"github.com/yyek0/devops-project/backend/internal/models"
 )
 
 var ErrLeadNotFound = errors.New("not found")
@@ -43,28 +38,6 @@ type Storage interface {
 
 type PostgresDB struct {
 	Pool *pgxpool.Pool
-}
-
-func runMigrations(connString string) error {
-	// Указываем, где лежат файлы (в папке migrations) и куда подключаться
-	m, err := migrate.New(
-		"file://migrations",
-		connString,
-	)
-	if err != nil {
-		return err
-	}
-
-	// Пытаемся накатить все новые миграции (метод Up)
-	err = m.Up()
-
-	// Если мы запускаем сервер, а новых миграций нет — это нормальная ситуация,
-	// библиотека вернет ErrNoChange. Игнорируем эту "ошибку".
-	if err != nil && err != migrate.ErrNoChange {
-		return err
-	}
-
-	return nil
 }
 
 func NewDatabase(ctx context.Context, connString string) (*PostgresDB, error) {

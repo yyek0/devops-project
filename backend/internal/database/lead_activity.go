@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/yyek0/domobeton-website/internal/models"
+	"github.com/yyek0/devops-project/backend/internal/models"
 )
 
 func insertLeadEvent(ctx context.Context, tx pgx.Tx, id int, actor models.LeadActor, action string, oldValue, newValue *string) error {

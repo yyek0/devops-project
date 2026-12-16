@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/yyek0/domobeton-website/internal/database"
-	"github.com/yyek0/domobeton-website/internal/models"
+	"github.com/yyek0/devops-project/backend/internal/database"
+	"github.com/yyek0/devops-project/backend/internal/models"
 )
 
 func positiveQueryID(r *http.Request, key string) (int, error) {

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
-	"github.com/yyek0/domobeton-website/internal/handler"
+	"github.com/yyek0/devops-project/backend/internal/handler"
 	"go.uber.org/zap"
 )
 
@@ -84,7 +84,7 @@ func (s *Server) LoggingMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-func (s *Server) StartServer() error {
+func (s *Server) Router() http.Handler {
 	router := mux.NewRouter()
 
 	router.Use(s.RecoveryMiddleware)
@@ -97,6 +97,7 @@ func (s *Server) StartServer() error {
 	adminOnly := s.httpHandlers.AuthRequired("admin")
 
 	router.Path("/api/analytics").Methods("GET", "OPTIONS").Handler(manageLeadsWithJWT(http.HandlerFunc(s.httpHandlers.HandleAnalytics)))
+	router.Path("/health").Methods("GET").HandlerFunc(s.httpHandlers.HandleCheckHealth)
 	router.Path("/api/health").Methods("GET", "OPTIONS").HandlerFunc(s.httpHandlers.HandleCheckHealth)
 	router.Path("/api/leads").Methods("POST", "OPTIONS").HandlerFunc(s.httpHandlers.HandleCreateLead)
 	router.Path("/api/leads").Methods("GET", "OPTIONS").Queries("id", "{id}").Handler(readLeadsAndTasks(http.HandlerFunc(s.httpHandlers.HandleGetLead)))
@@ -132,10 +133,15 @@ func (s *Server) StartServer() error {
 	router.Path("/api/ai/prompts/activate").Methods("POST", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleActivateAIPrompt)))
 	router.Path("/api/ai/logs").Methods("GET", "OPTIONS").Handler(adminOnly(http.HandlerFunc(s.httpHandlers.HandleGetAILogs)))
 
-	srv := &http.Server{
-		Addr:    os.Getenv("PORT"),
-		Handler: router,
+	return instrument(router)
+}
+
+func (s *Server) StartServer() error {
+	addr := os.Getenv("PORT")
+	if addr == "" {
+		addr = ":8080"
 	}
+	srv := &http.Server{Addr: addr, Handler: s.Router(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
 
 	go func() {
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {

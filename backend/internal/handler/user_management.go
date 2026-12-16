@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/yyek0/domobeton-website/internal/database"
-	"github.com/yyek0/domobeton-website/internal/models"
+	"github.com/yyek0/devops-project/backend/internal/database"
+	"github.com/yyek0/devops-project/backend/internal/models"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -98,7 +98,7 @@ type inviteResponse struct {
 }
 
 func inviteWithLink(invite models.Invite) inviteResponse {
-	return inviteResponse{Invite: invite, Link: "https://domobeton.ru/login?code=" + url.QueryEscape(invite.Code)}
+	return inviteResponse{Invite: invite, Link: "/login?code=" + url.QueryEscape(invite.Code)}
 }
 
 func (h *Handlers) HandleCreateInvite(w http.ResponseWriter, r *http.Request) {

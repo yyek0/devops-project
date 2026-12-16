@@ -15,13 +15,6 @@ export const submitLead = async (leadData: ILead & { consent: true }) => {
 
     const data = await response.json();
 
-    const msg = `Новая заявка\nИмя: ${leadData.name}\nТелефон: ${leadData.phone}\nПроект: ${leadData.project ?? '—'}`;
-    fetch('/relay/notify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: msg }),
-    }).catch(() => {});
-
     return data;
   } catch (error) {
     console.error('Ошибка при отправке лида:', error);
