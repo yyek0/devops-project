@@ -54,10 +54,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build and reload versioned images
         run: |
+          mkdir -p results
           docker compose build
           docker save "leads-api:$VERSION" "leads-web:$VERSION" | gzip > images.tar.gz
+          docker image ls --filter "reference=leads-*:$VERSION"
           docker image rm "leads-api:$VERSION" "leads-web:$VERSION"
-          docker load -i images.tar.gz
+          docker load -i images.tar.gz | tee results/images.txt
       - name: Start clean stack
         run: |
           docker compose up --wait --wait-timeout 150 --no-build
@@ -68,8 +70,9 @@ jobs:
         run: |
           python3 tests/load.py
           cat results/load.md >> "$GITHUB_STEP_SUMMARY"
+          sleep 6
           curl -fsS 'http://127.0.0.1:9090/api/v1/query?query=leads_http_requests_total' | tee results/metrics.json
-          jq -e '.data.result | length > 0' results/metrics.json
+          jq -e '[.data.result[] | select(.metric.code == "201") | .value[1]] == ["121"]' results/metrics.json
       - name: Capture provisioned dashboard
         run: |
           curl -fsS http://127.0.0.1:3000/api/dashboards/uid/leads | jq -e '.dashboard.panels | length >= 4'
